@@ -334,10 +334,14 @@ export async function handleApiRequest(req, res) {
         }
         if (pathname === '/api/admin/ventas' && req.method === 'GET') {
           const page = Number(parsedUrl.searchParams.get('pagina') || 0);
+          const status = parsedUrl.searchParams.get('estado') ?? 'todas';
           if (!Number.isInteger(page) || page < 0 || page > 10000) {
             throw new SalesError(400, 'Página de ventas inválida.');
           }
-          return sendJson(res, 200, { ok: true, ...await listStaffSales(currentUser, page) });
+          if (!['todas', 'vigentes', 'anuladas'].includes(status)) {
+            throw new SalesError(400, 'Estado de venta inválido.');
+          }
+          return sendJson(res, 200, { ok: true, ...await listStaffSales(currentUser, page, status) });
         }
         const cancelSale = pathname.match(/^\/api\/admin\/ventas\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\/anular$/i);
         if (cancelSale && req.method === 'POST') {

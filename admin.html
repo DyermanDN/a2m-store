@@ -126,6 +126,14 @@
           <p id="sales-report-status" class="staff-feedback" role="status"></p>
         </form>
         <p id="sale-cancel-status" class="staff-feedback" role="status" tabindex="-1"></p>
+        <div class="field-group sales-history-filter">
+          <label for="sales-history-status">Estado de la venta</label>
+          <select id="sales-history-status" class="field-input">
+            <option value="todas">Todas</option>
+            <option value="vigentes">Vigentes</option>
+            <option value="anuladas">Anuladas</option>
+          </select>
+        </div>
         <div id="sales-history" aria-live="polite"></div>
         <div class="staff-pagination">
           <button type="button" id="sales-prev" class="btn-secondary" hidden>Anterior</button>

@@ -124,13 +124,15 @@ export async function createStaffSale(user, body) {
   }
 }
 
-export async function listStaffSales(user, page) {
+export async function listStaffSales(user, page, status = 'todas') {
   const ownSales = user.rol === 'ASESOR';
   const { rows } = await pool.query(`
     SELECT id, vendedor, canal, total_soles, items, created_at, anulada_at, anulada_por FROM ventas_internas
-    ${ownSales ? 'WHERE vendedor_id = $2' : ''}
+    WHERE ($2 = 'todas' OR ($2 = 'anuladas' AND anulada_at IS NOT NULL)
+      OR ($2 = 'vigentes' AND anulada_at IS NULL))
+      ${ownSales ? 'AND vendedor_id = $3' : ''}
     ORDER BY created_at DESC, id DESC LIMIT 21 OFFSET $1
-  `, ownSales ? [page * 20, user.id] : [page * 20]);
+  `, ownSales ? [page * 20, status, user.id] : [page * 20, status]);
   return { ventas: rows.slice(0, 20), hayMas: rows.length > 20 };
 }
 

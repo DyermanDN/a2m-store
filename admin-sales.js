@@ -5,6 +5,7 @@
   const submit = get('sale-submit');
   const feedback = get('sale-feedback');
   const history = get('sales-history');
+  const historyStatus = get('sales-history-status');
   const reportForm = get('sales-report-form');
   const reportFrom = get('sales-report-from');
   const reportTo = get('sales-report-to');
@@ -287,19 +288,32 @@
 
   async function loadHistory(nextPage = page) {
     const current = ++historyRequest;
+    const status = historyStatus.value;
+    const prev = get('sales-prev');
+    const next = get('sales-next');
+    prev.disabled = next.disabled = true;
     try {
-      const data = await request(`ventas?pagina=${nextPage}`);
+      const data = await request(`ventas?pagina=${nextPage}&estado=${status}`);
       if (current !== historyRequest) return;
+      if (!data.ventas.length && nextPage > 0) return loadHistory(nextPage - 1);
       page = nextPage;
       history.replaceChildren(...data.ventas.map(renderSale));
-      if (!data.ventas.length) history.textContent = 'Todavía no hay ventas registradas.';
-      get('sales-prev').hidden = page === 0;
-      get('sales-next').hidden = !data.hayMas;
+      if (!data.ventas.length) {
+        history.textContent = status === 'todas' ? 'Todavía no hay ventas registradas.' : `No hay ventas ${status}.`;
+      }
+      prev.hidden = page === 0;
+      next.hidden = !data.hayMas;
     } catch {
-      if (current === historyRequest) history.textContent = 'No se pudo cargar el historial.';
+      if (current === historyRequest) {
+        history.textContent = 'No se pudo cargar el historial.';
+        prev.hidden = next.hidden = true;
+      }
+    } finally {
+      if (current === historyRequest) prev.disabled = next.disabled = false;
     }
   }
 
+  historyStatus.addEventListener('change', () => loadHistory(0));
   get('sales-prev').addEventListener('click', () => loadHistory(Math.max(0, page - 1)));
   get('sales-next').addEventListener('click', () => loadHistory(page + 1));
   get('sale-add-line').addEventListener('click', () => addLine(true));
