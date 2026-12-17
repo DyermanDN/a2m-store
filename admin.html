@@ -88,23 +88,27 @@
 
     <section id="view-sales" class="staff-grid" hidden>
       <form id="staff-sale-form" class="staff-card">
-        <h1>Registrar venta</h1>
-        <div class="field-group">
-          <label for="sale-channel">Canal</label>
-          <select id="sale-channel" class="field-input">
-            <option value="LIVE">Live</option>
-            <option value="PRESENCIAL">Presencial</option>
-            <option value="OTRO">Otro</option>
-          </select>
+        <div class="staff-sale-heading">
+          <h1>Registrar venta</h1>
+          <div class="field-group">
+            <label for="sale-channel">Canal</label>
+            <select id="sale-channel" class="field-input">
+              <option value="LIVE">Live</option>
+              <option value="PRESENCIAL">Presencial</option>
+              <option value="OTRO">Otro</option>
+            </select>
+          </div>
         </div>
         <fieldset id="sale-items" disabled>
-          <legend>Perfumes de la venta</legend>
+          <legend class="staff-sr-only">Perfumes de la venta</legend>
           <div id="sale-lines"></div>
           <button type="button" id="sale-add-line" class="btn-secondary">+ Agregar perfume</button>
         </fieldset>
-        <div class="staff-total"><span>Total</span><output id="sale-total">S/ 0.00</output></div>
         <p id="sale-feedback" class="staff-feedback" role="status"></p>
-        <button type="submit" id="sale-submit" class="btn-primary" disabled>Registrar venta</button>
+        <div class="staff-checkout">
+          <div class="staff-total"><span>Total</span><output id="sale-total">S/ 0.00</output></div>
+          <button type="submit" id="sale-submit" class="btn-primary" disabled>Registrar venta</button>
+        </div>
       </form>
       <section class="staff-card" aria-labelledby="staff-history-title">
         <h2 id="staff-history-title">Historial de ventas</h2>

@@ -34,46 +34,68 @@
     });
   }
 
-  function addLine() {
+  function addLine(focus = false) {
     if (lines.children.length >= 40) return;
     const id = ++lineSequence;
     const row = document.createElement('div');
     row.className = 'staff-line';
     row.innerHTML = `
-      <div class="field-group">
+      <div class="field-group staff-product">
         <label for="sale-product-${id}">Perfume</label>
-        <select id="sale-product-${id}" data-product class="field-input" required></select>
+        <input id="sale-product-${id}" type="search" data-search class="field-input"
+          placeholder="Nombre o marca" autocomplete="off" aria-controls="sale-results-${id}" />
+        <input type="hidden" data-product />
+        <div id="sale-results-${id}" class="staff-results" role="group" aria-label="Perfumes disponibles" hidden></div>
       </div>
+      <p class="staff-availability" aria-live="polite"></p>
       <div class="field-group">
         <label for="sale-size-${id}">Presentación</label>
-        <select id="sale-size-${id}" data-size class="field-input" required></select>
+        <select id="sale-size-${id}" data-size class="field-input" disabled required></select>
       </div>
       <div class="field-group">
         <label for="sale-qty-${id}">Cantidad</label>
-        <input id="sale-qty-${id}" data-qty class="field-input" type="number" min="1" max="999" value="1" required />
+        <div class="staff-stepper">
+          <button type="button" data-step="-1" aria-label="Restar una unidad">−</button>
+          <input id="sale-qty-${id}" data-qty class="field-input" type="number" inputmode="numeric" min="1" max="999" value="1" required />
+          <button type="button" data-step="1" aria-label="Sumar una unidad">+</button>
+        </div>
       </div>
-      <button type="button" data-remove class="btn-secondary" aria-label="Quitar línea ${id}">Quitar</button>
-      <p class="staff-availability"></p>`;
+      <button type="button" data-remove class="btn-secondary" aria-label="Quitar perfume de la línea ${id}">Quitar</button>`;
     lines.append(row);
-    fillProducts(row);
+    fillSizes(row);
     updateTotal();
+    if (focus) row.querySelector('[data-search]').focus();
   }
 
   function available(product) {
     return product && !product.agotado ? product.stock : 0;
   }
 
-  function fillProducts(row) {
-    const field = row.querySelector('[data-product]');
-    const selected = field.value;
-    field.replaceChildren(new Option('Elegir perfume', ''));
-    for (const product of products) {
-      const option = new Option(`${product.marca} · ${product.nombre}${available(product) ? '' : ' (agotado)'}`, product.id);
-      option.disabled = !available(product) && product.id !== selected;
-      field.add(option);
+  function fold(value) {
+    return String(value ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  }
+
+  function showResults(row, query) {
+    const results = row.querySelector('.staff-results');
+    const terms = fold(query).trim().split(/\s+/);
+    const matches = products.filter(product => {
+      const name = fold(`${product.nombre} ${product.marca}`);
+      return available(product) && terms.every(term => name.includes(term));
+    });
+    results.replaceChildren();
+    for (const product of matches.slice(0, 8)) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.pick = product.id;
+      const name = document.createElement('strong');
+      name.textContent = product.nombre;
+      const details = document.createElement('span');
+      details.textContent = `${product.marca} · ${available(product)} en stock`;
+      button.append(name, details);
+      results.append(button);
     }
-    field.value = selected;
-    fillSizes(row);
+    if (!matches.length) results.textContent = 'No encontramos perfumes disponibles con esa búsqueda.';
+    results.hidden = false;
   }
 
   function fillSizes(row) {
@@ -82,6 +104,8 @@
     const selected = field.value;
     const sizes = product?.sizes?.length ? product.sizes : product ? [{ ml: product.tamanio_ml || 100 }] : [];
     field.replaceChildren();
+    field.disabled = !sizes.length;
+    if (!sizes.length) field.add(new Option('Elige un perfume', ''));
     sizes.forEach((size, index) => {
       const price = index === 0 ? product.precio_soles : size.price ?? product.precio_soles;
       const option = new Option(`${size.ml} ml · ${money.format(price)}`, size.ml);
@@ -89,9 +113,6 @@
       field.add(option);
     });
     if (sizes.some(size => String(size.ml) === selected)) field.value = selected;
-    row.querySelector('.staff-availability').textContent = product
-      ? `${available(product)} unidades disponibles`
-      : '';
   }
 
   function updateTotal() {
@@ -100,15 +121,27 @@
     let valid = lines.children.length > 0;
     for (const row of lines.children) {
       const id = row.querySelector('[data-product]').value;
+      const qty = row.querySelector('[data-qty]').valueAsNumber;
+      if (id && Number.isInteger(qty) && qty > 0) counts.set(id, (counts.get(id) ?? 0) + qty);
+    }
+    for (const row of lines.children) {
+      const id = row.querySelector('[data-product]').value;
       const size = row.querySelector('[data-size]').selectedOptions[0];
       const qty = row.querySelector('[data-qty]').valueAsNumber;
-      if (!id || !size || !Number.isInteger(qty) || qty < 1 || qty > 999) {
+      const product = products.find(item => item.id === id);
+      const stock = available(product);
+      const overStock = product && counts.get(id) > stock;
+      const stockLabel = row.querySelector('.staff-availability');
+      const label = product ? (overStock ? `La venta supera el stock disponible (${stock}).` : `Stock disponible: ${stock}`) : '';
+      if (stockLabel.textContent !== label) stockLabel.textContent = label;
+      stockLabel.classList.toggle('is-low', Boolean(overStock));
+      row.querySelector('[data-step="-1"]').disabled = !product || qty <= 1;
+      row.querySelector('[data-step="1"]').disabled = !product || counts.get(id) >= stock || qty >= 999;
+      if (!product || !size?.value || !Number.isInteger(qty) || qty < 1 || qty > 999) {
         valid = false;
         continue;
       }
-      const count = (counts.get(id) ?? 0) + qty;
-      counts.set(id, count);
-      if (count > available(products.find(product => product.id === id))) valid = false;
+      if (overStock) valid = false;
       total += Math.round(Number(size.dataset.price) * 100) * qty;
     }
     get('sale-total').textContent = money.format(total / 100);
@@ -123,7 +156,14 @@
     try {
       products = (await request('ventas/productos')).productos;
       if (!lines.children.length) addLine();
-      else for (const row of lines.children) fillProducts(row);
+      else for (const row of lines.children) {
+        const selected = row.querySelector('[data-product]');
+        if (selected.value && !products.some(product => product.id === selected.value)) {
+          selected.value = '';
+          row.querySelector('[data-search]').value = '';
+        }
+        fillSizes(row);
+      }
       get('sale-items').disabled = busy || Boolean(pendingSale);
     } catch {
       get('sale-items').disabled = true;
@@ -166,14 +206,65 @@
 
   get('sales-prev').addEventListener('click', () => loadHistory(Math.max(0, page - 1)));
   get('sales-next').addEventListener('click', () => loadHistory(page + 1));
-  get('sale-add-line').addEventListener('click', addLine);
+  get('sale-add-line').addEventListener('click', () => addLine(true));
+  lines.addEventListener('focusin', event => {
+    if (!event.target.matches('[data-search]')) return;
+    const row = event.target.closest('.staff-line');
+    if (row.querySelector('[data-product]').value) event.target.select();
+    else showResults(row, event.target.value);
+  });
+  lines.addEventListener('focusout', event => {
+    const row = event.target.closest('.staff-line');
+    if (row && !row.querySelector('.staff-product').contains(event.relatedTarget)) {
+      row.querySelector('.staff-results').hidden = true;
+    }
+  });
   lines.addEventListener('input', event => {
-    if (event.target.matches('[data-product]')) fillSizes(event.target.closest('.staff-line'));
+    if (event.target.matches('[data-search]')) {
+      const row = event.target.closest('.staff-line');
+      row.querySelector('[data-product]').value = '';
+      fillSizes(row);
+      showResults(row, event.target.value);
+    }
     updateTotal();
   });
+  lines.addEventListener('keydown', event => {
+    if (!event.target.matches('[data-search]')) return;
+    const results = event.target.closest('.staff-product').querySelector('.staff-results');
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      if (!results.hidden) results.querySelector('[data-pick]')?.click();
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      results.hidden = true;
+    }
+  });
   lines.addEventListener('click', event => {
+    const row = event.target.closest('.staff-line');
+    if (!row) return;
+    const pick = event.target.closest('[data-pick]');
+    if (pick) {
+      const product = products.find(item => item.id === pick.dataset.pick);
+      if (!available(product)) return;
+      row.querySelector('[data-product]').value = product.id;
+      row.querySelector('[data-search]').value = product.nombre;
+      row.querySelector('[data-qty]').value = '1';
+      fillSizes(row);
+      row.querySelector('.staff-results').hidden = true;
+      if (document.activeElement === pick) row.querySelector('[data-size]').focus();
+      else if (document.activeElement === row.querySelector('[data-search]')) document.activeElement.blur();
+      updateTotal();
+      return;
+    }
+    const step = event.target.closest('[data-step]');
+    if (step) {
+      const quantity = row.querySelector('[data-qty]');
+      quantity.value = Math.max(1, (quantity.valueAsNumber || 1) + Number(step.dataset.step));
+      updateTotal();
+      return;
+    }
     if (event.target.closest('[data-remove]') && lines.children.length > 1) {
-      event.target.closest('.staff-line').remove();
+      row.remove();
       updateTotal();
     }
   });
