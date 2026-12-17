@@ -6,6 +6,11 @@
   const feedback = get('sale-feedback');
   const history = get('sales-history');
   const historyStatus = get('sales-history-status');
+  const historyFrom = get('sales-history-from');
+  const historyTo = get('sales-history-to');
+  const historySeller = get('sales-history-seller');
+  const historyClear = get('sales-history-clear');
+  const historyFeedback = get('sales-history-feedback');
   const reportForm = get('sales-report-form');
   const reportFrom = get('sales-report-from');
   const reportTo = get('sales-report-to');
@@ -286,20 +291,48 @@
     }
   });
 
+  async function loadHistorySellers() {
+    if (get('sales-history-seller-field').hidden) return;
+    try {
+      const { asesores } = await request('ventas/asesores');
+      const selected = historySeller.value;
+      historySeller.replaceChildren(new Option('Todos', ''), ...asesores.map(seller => new Option(seller.name, seller.key)));
+      if (asesores.some(seller => seller.key === selected)) historySeller.value = selected;
+      historySeller.disabled = false;
+      historyFeedback.textContent = '';
+    } catch {
+      historyFeedback.textContent = 'No se pudo cargar la lista de asesores. Vuelve a abrir Ventas del equipo.';
+    }
+  }
+
   async function loadHistory(nextPage = page) {
     const current = ++historyRequest;
     const status = historyStatus.value;
+    const from = historyFrom.value;
+    const to = historyTo.value;
+    const seller = historySeller.value;
+    const filtered = Boolean(from || to || seller || status !== 'todas');
     const prev = get('sales-prev');
     const next = get('sales-next');
+    historyClear.hidden = !filtered;
+    if (from && to && from > to) {
+      history.textContent = 'La fecha Desde debe ser anterior o igual a Hasta.';
+      prev.hidden = next.hidden = true;
+      return;
+    }
+    const params = new URLSearchParams({ pagina: nextPage, estado: status });
+    if (from) params.set('desde', from);
+    if (to) params.set('hasta', to);
+    if (seller) params.set('asesor', seller);
     prev.disabled = next.disabled = true;
     try {
-      const data = await request(`ventas?pagina=${nextPage}&estado=${status}`);
+      const data = await request('ventas?' + params);
       if (current !== historyRequest) return;
-      if (!data.ventas.length && nextPage > 0) return loadHistory(nextPage - 1);
+      if (!data.ventas.length && nextPage > 0) return loadHistory(0);
       page = nextPage;
       history.replaceChildren(...data.ventas.map(renderSale));
       if (!data.ventas.length) {
-        history.textContent = status === 'todas' ? 'Todavía no hay ventas registradas.' : `No hay ventas ${status}.`;
+        history.textContent = filtered ? 'No hay ventas que coincidan con los filtros.' : 'Todavía no hay ventas registradas.';
       }
       prev.hidden = page === 0;
       next.hidden = !data.hayMas;
@@ -313,7 +346,12 @@
     }
   }
 
-  historyStatus.addEventListener('change', () => loadHistory(0));
+  get('sales-history-filters').addEventListener('change', () => loadHistory(0));
+  historyClear.addEventListener('click', () => {
+    historyFrom.value = historyTo.value = historySeller.value = '';
+    historyStatus.value = 'todas';
+    loadHistory(0);
+  });
   get('sales-prev').addEventListener('click', () => loadHistory(Math.max(0, page - 1)));
   get('sales-next').addEventListener('click', () => loadHistory(page + 1));
   get('sale-add-line').addEventListener('click', () => addLine(true));
@@ -415,6 +453,7 @@
       feedback.textContent = `Venta registrada por ${money.format(venta.total_soles)}. Stock actualizado.`;
       document.dispatchEvent(new Event('a2m:sale-created'));
       await loadHistory(0);
+      loadHistorySellers();
     } catch (error) {
       if (error.status >= 400 && error.status < 500) {
         pendingSale = undefined;
@@ -475,6 +514,7 @@
   document.addEventListener('a2m:staff-view', event => {
     if (event.detail === 'sales') {
       if (!busy && !pendingSale) loadProducts();
+      loadHistorySellers();
       loadHistory();
     } else {
       loadAdvisors();

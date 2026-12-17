@@ -26,7 +26,7 @@ import {
   getAllOrdersAdmin,
   updateOrderStatus
 } from './db-postgres.mjs';
-import { cancelStaffSale, createStaffSale, listStaffSales, listReportableStaffSales, listAdvisors, SalesError, setAdvisor } from './db-sales.mjs';
+import { cancelStaffSale, createStaffSale, listStaffSales, listHistorySellers, listReportableStaffSales, listAdvisors, SalesError, setAdvisor } from './db-sales.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = parseInt(process.env.PORT || '3456', 10);
@@ -341,7 +341,21 @@ export async function handleApiRequest(req, res) {
           if (!['todas', 'vigentes', 'anuladas'].includes(status)) {
             throw new SalesError(400, 'Estado de venta inválido.');
           }
-          return sendJson(res, 200, { ok: true, ...await listStaffSales(currentUser, page, status) });
+          const from = parsedUrl.searchParams.get('desde') || null;
+          const to = parsedUrl.searchParams.get('hasta') || null;
+          if ((from && !validReportDate(from)) || (to && !validReportDate(to)) || (from && to && from > to)) {
+            throw new SalesError(400, 'Selecciona un rango de fechas válido.');
+          }
+          const seller = parsedUrl.searchParams.get('asesor');
+          let advisor;
+          if (seller) {
+            if (currentUser.rol !== 'ADMIN') throw new SalesError(403, 'Solo puedes consultar tus propias ventas.');
+            const id = /^id:[1-9]\d{0,9}$/.test(seller) ? Number(seller.slice(3)) : null;
+            if (id && id <= 2147483647) advisor = { id };
+            else if (seller.startsWith('nombre:') && seller.length > 7) advisor = { name: seller.slice(7) };
+            else throw new SalesError(400, 'Asesor inválido.');
+          }
+          return sendJson(res, 200, { ok: true, ...await listStaffSales(currentUser, page, status, { from, to, advisor }) });
         }
         const cancelSale = pathname.match(/^\/api\/admin\/ventas\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\/anular$/i);
         if (cancelSale && req.method === 'POST') {
@@ -359,6 +373,9 @@ export async function handleApiRequest(req, res) {
           });
         }
 
+        if (pathname === '/api/admin/ventas/asesores' && req.method === 'GET') {
+          return sendJson(res, 200, { ok: true, asesores: await listHistorySellers() });
+        }
         if (pathname === '/api/admin/asesores' && req.method === 'GET') {
           return sendJson(res, 200, { ok: true, asesores: await listAdvisors() });
         }

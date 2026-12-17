@@ -124,16 +124,33 @@ export async function createStaffSale(user, body) {
   }
 }
 
-export async function listStaffSales(user, page, status = 'todas') {
+export async function listStaffSales(user, page, status = 'todas', { from = null, to = null, advisor = null } = {}) {
   const ownSales = user.rol === 'ASESOR';
   const { rows } = await pool.query(`
     SELECT id, vendedor, canal, total_soles, items, created_at, anulada_at, anulada_por FROM ventas_internas
     WHERE ($2 = 'todas' OR ($2 = 'anuladas' AND anulada_at IS NOT NULL)
       OR ($2 = 'vigentes' AND anulada_at IS NULL))
-      ${ownSales ? 'AND vendedor_id = $3' : ''}
+      AND ($3::date IS NULL OR created_at >= ($3::date::timestamp AT TIME ZONE 'America/Lima'))
+      AND ($4::date IS NULL OR created_at < (($4::date + 1)::timestamp AT TIME ZONE 'America/Lima'))
+      AND ($5::integer IS NULL OR vendedor_id = $5)
+      AND ($6::text IS NULL OR (vendedor_id IS NULL AND vendedor = $6))
     ORDER BY created_at DESC, id DESC LIMIT 21 OFFSET $1
-  `, ownSales ? [page * 20, status, user.id] : [page * 20, status]);
+  `, [page * 20, status, from, to, ownSales ? user.id : advisor?.id ?? null,
+    ownSales ? null : advisor?.name ?? null]);
   return { ventas: rows.slice(0, 20), hayMas: rows.length > 20 };
+}
+
+export async function listHistorySellers() {
+  const { rows } = await pool.query(`
+    SELECT DISTINCT ON (vendedor_id, CASE WHEN vendedor_id IS NULL THEN vendedor END)
+      vendedor_id, vendedor
+    FROM ventas_internas
+    ORDER BY vendedor_id, CASE WHEN vendedor_id IS NULL THEN vendedor END, created_at DESC, id DESC
+  `);
+  return rows.map(row => ({
+    key: row.vendedor_id === null ? 'nombre:' + row.vendedor : 'id:' + row.vendedor_id,
+    name: row.vendedor
+  })).sort((a, b) => a.name.localeCompare(b.name, 'es') || a.key.localeCompare(b.key));
 }
 
 export async function listReportableStaffSales(from, to) {

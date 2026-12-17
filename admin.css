@@ -287,13 +287,20 @@ body.modal-open {
 }
 
 .sales-history-filter {
-  max-width: 220px;
-  margin-bottom: 8px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
 }
 
+.sales-history-filter .field-group { margin: 0; min-width: 0; }
+.sales-history-filter button, #sales-history-feedback { grid-column: 1 / -1; }
+.sales-history-filter button { justify-self: start; min-height: 44px; }
+#sales-history-feedback:empty { display: none; }
 .sales-history-filter .field-input {
   min-height: 44px;
   font-size: 16px;
+  padding-inline: 6px;
 }
 
 #sale-cancel-status:empty {

@@ -126,13 +126,31 @@
           <p id="sales-report-status" class="staff-feedback" role="status"></p>
         </form>
         <p id="sale-cancel-status" class="staff-feedback" role="status" tabindex="-1"></p>
-        <div class="field-group sales-history-filter">
-          <label for="sales-history-status">Estado de la venta</label>
-          <select id="sales-history-status" class="field-input">
-            <option value="todas">Todas</option>
-            <option value="vigentes">Vigentes</option>
-            <option value="anuladas">Anuladas</option>
-          </select>
+        <div id="sales-history-filters" class="sales-history-filter" role="group" aria-label="Filtros del historial">
+          <div class="field-group">
+            <label for="sales-history-from">Desde</label>
+            <input id="sales-history-from" type="date" class="field-input" />
+          </div>
+          <div class="field-group">
+            <label for="sales-history-to">Hasta</label>
+            <input id="sales-history-to" type="date" class="field-input" />
+          </div>
+          <div class="field-group">
+            <label for="sales-history-status">Estado</label>
+            <select id="sales-history-status" class="field-input">
+              <option value="todas">Todas</option>
+              <option value="vigentes">Vigentes</option>
+              <option value="anuladas">Anuladas</option>
+            </select>
+          </div>
+          <div id="sales-history-seller-field" class="field-group" data-owner hidden>
+            <label for="sales-history-seller">Asesor</label>
+            <select id="sales-history-seller" class="field-input" disabled>
+              <option value="">Todos</option>
+            </select>
+          </div>
+          <button id="sales-history-clear" type="button" class="btn-secondary" hidden>Limpiar filtros</button>
+          <p id="sales-history-feedback" class="staff-feedback" role="status"></p>
         </div>
         <div id="sales-history" aria-live="polite"></div>
         <div class="staff-pagination">
