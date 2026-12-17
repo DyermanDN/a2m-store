@@ -134,6 +134,18 @@ export async function listStaffSales(user, page) {
   return { ventas: rows.slice(0, 20), hayMas: rows.length > 20 };
 }
 
+export async function listReportableStaffSales(from, to) {
+  const { rows } = await pool.query(`
+    SELECT id, vendedor, canal, total_soles, items, created_at
+    FROM ventas_internas
+    WHERE anulada_at IS NULL
+      AND created_at >= ($1::date::timestamp AT TIME ZONE 'America/Lima')
+      AND created_at < (($2::date + 1)::timestamp AT TIME ZONE 'America/Lima')
+    ORDER BY created_at, id
+  `, [from, to]);
+  return rows;
+}
+
 export async function cancelStaffSale(user, id) {
   const client = await pool.connect();
   try {

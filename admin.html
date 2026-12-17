@@ -113,6 +113,18 @@
       </form>
       <section class="staff-card" aria-labelledby="staff-history-title">
         <h2 id="staff-history-title">Historial de ventas</h2>
+        <form id="sales-report-form" class="sales-report-form" data-owner hidden>
+          <div class="field-group">
+            <label for="sales-report-from">Desde</label>
+            <input type="date" id="sales-report-from" class="field-input" required />
+          </div>
+          <div class="field-group">
+            <label for="sales-report-to">Hasta</label>
+            <input type="date" id="sales-report-to" class="field-input" required />
+          </div>
+          <button type="submit" class="btn-secondary">Descargar Excel</button>
+          <p id="sales-report-status" class="staff-feedback" role="status"></p>
+        </form>
         <p id="sale-cancel-status" class="staff-feedback" role="status" tabindex="-1"></p>
         <div id="sales-history" aria-live="polite"></div>
         <div class="staff-pagination">

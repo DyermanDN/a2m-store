@@ -26,7 +26,7 @@ import {
   getAllOrdersAdmin,
   updateOrderStatus
 } from './db-postgres.mjs';
-import { cancelStaffSale, createStaffSale, listStaffSales, listAdvisors, SalesError, setAdvisor } from './db-sales.mjs';
+import { cancelStaffSale, createStaffSale, listStaffSales, listReportableStaffSales, listAdvisors, SalesError, setAdvisor } from './db-sales.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = parseInt(process.env.PORT || '3456', 10);
@@ -121,6 +121,11 @@ function parseJsonBody(req) {
     });
     req.on('error', reject);
   });
+}
+
+function validReportDate(value) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value || '') && value >= '0001-01-01' &&
+    Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
 }
 
 export async function handleApiRequest(req, res) {
@@ -366,6 +371,23 @@ export async function handleApiRequest(req, res) {
         if (pathname === '/api/admin/stats' && req.method === 'GET') {
           const stats = await getAdminStats();
           return sendJson(res, 200, { ok: true, stats });
+        }
+
+        if (pathname === '/api/admin/ventas.xlsx' && req.method === 'GET') {
+          const from = parsedUrl.searchParams.get('desde');
+          const to = parsedUrl.searchParams.get('hasta');
+          if (!validReportDate(from) || !validReportDate(to) || from > to) {
+            throw new SalesError(400, 'Selecciona un rango de fechas válido.');
+          }
+          const { buildSalesReport } = await import('./sales-report.mjs');
+          const report = Buffer.from(await buildSalesReport(await listReportableStaffSales(from, to), from, to));
+          res.writeHead(200, {
+            'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition': `attachment; filename="ventas-a2m-${from}-al-${to}.xlsx"`,
+            'Content-Length': report.length,
+            'Cache-Control': 'private, no-store'
+          });
+          return res.end(report);
         }
 
         // Exportar una copia del inventario actual

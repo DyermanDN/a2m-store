@@ -5,6 +5,42 @@
   const submit = get('sale-submit');
   const feedback = get('sale-feedback');
   const history = get('sales-history');
+  const reportForm = get('sales-report-form');
+  const reportFrom = get('sales-report-from');
+  const reportTo = get('sales-report-to');
+  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Lima' }).format(new Date());
+  reportFrom.value = reportTo.value = today;
+  reportForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    const status = get('sales-report-status');
+    if (reportFrom.value > reportTo.value) {
+      status.textContent = 'La fecha Desde debe ser anterior o igual a Hasta.';
+      return;
+    }
+    const button = reportForm.querySelector('button');
+    button.disabled = true;
+    status.textContent = 'Preparando Excel…';
+    const params = new URLSearchParams({ desde: reportFrom.value, hasta: reportTo.value });
+    try {
+      const response = await fetch('/api/admin/ventas.xlsx?' + params);
+      if (!response.ok || !response.headers.get('Content-Type')?.includes('spreadsheetml.sheet')) {
+        throw new Error(response.status === 403 ? 'Acceso exclusivo para el administrador.' : 'No se pudo descargar el reporte.');
+      }
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `ventas-a2m-${params.get('desde')}-al-${params.get('hasta')}.xlsx`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      status.textContent = 'Reporte preparado.';
+    } catch (error) {
+      status.textContent = error.message || 'No se pudo descargar el reporte.';
+    } finally {
+      button.disabled = false;
+    }
+  });
   const cancelDialog = get('sale-cancel-dialog');
   const cancelConfirm = get('sale-cancel-confirm');
   const cancelBack = get('sale-cancel-back');

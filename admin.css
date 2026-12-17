@@ -313,6 +313,20 @@ body.modal-open {
   margin-top: 16px;
 }
 
+.sales-report-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding-bottom: 14px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.sales-report-form .field-group { margin: 0; min-width: 0; }
+.sales-report-form .field-input { min-height: 44px; padding-inline: 6px; }
+.sales-report-form button, #sales-report-status { grid-column: 1 / -1; }
+#sales-report-status:empty { display: none; }
+
 .staff-pagination, #advisor-form, #advisor-list {
   margin-top: 12px;
 }

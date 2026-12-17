@@ -5,13 +5,13 @@ const categoryLabels = new Map([
 ]);
 const lowStock = 3;
 
-function addSheet(book, name, columns) {
+export function addSheet(book, name, columns) {
   const sheet = book.addWorksheet(name, { views: [{ state: 'frozen', ySplit: 4 }] });
   sheet.columns = columns.map(([key, , width]) => ({ key, width }));
   return sheet;
 }
 
-function styleSheet(sheet, title, date, headers, note) {
+export function styleSheet(sheet, title, subtitle, headers, note) {
   sheet.mergeCells(1, 1, 1, headers.length);
   sheet.mergeCells(2, 1, 2, headers.length);
   sheet.mergeCells(3, 1, 3, headers.length);
@@ -19,7 +19,7 @@ function styleSheet(sheet, title, date, headers, note) {
   sheet.getCell('A1').font = { bold: true, size: 18, color: { argb: 'FFFFFFFF' } };
   sheet.getCell('A1').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF211B18' } };
   sheet.getRow(1).height = 34;
-  sheet.getCell('A2').value = `Catálogo A2M · ${date} (Lima)`;
+  sheet.getCell('A2').value = subtitle;
   sheet.getCell('A3').value = note;
   sheet.getCell('A3').alignment = { wrapText: true, vertical: 'middle' };
   sheet.getRow(3).height = 28;
@@ -51,9 +51,9 @@ export async function buildInventoryReport(products, capturedAt = new Date()) {
   ];
   const summary = addSheet(book, 'Resumen', summaryColumns);
   const detail = addSheet(book, 'Inventario', detailColumns);
-  styleSheet(summary, 'Inventario por categoría', date, summaryColumns.map(column => column[1]),
+  styleSheet(summary, 'Inventario por categoría', `Catálogo A2M · ${date} (Lima)`, summaryColumns.map(column => column[1]),
     'Stock bajo: de 1 a 3 unidades a la venta. Los perfumes inactivos y pausados aparecen por separado.');
-  styleSheet(detail, 'Detalle de inventario', date, detailColumns.map(column => column[1]),
+  styleSheet(detail, 'Detalle de inventario', `Catálogo A2M · ${date} (Lima)`, detailColumns.map(column => column[1]),
     'Stock por perfume, compartido entre presentaciones. El precio base corresponde al catálogo.');
 
   const empty = () => ({ count: 0, stock: 0, available: 0, low: 0, soldOut: 0, inactive: 0, paused: 0 });
