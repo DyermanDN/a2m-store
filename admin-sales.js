@@ -10,6 +10,9 @@
   const cancelBack = get('sale-cancel-back');
   const cancelStatus = get('sale-cancel-status');
   const channels = { LIVE: 'Live', PRESENCIAL: 'Presencial', OTRO: 'Otro' };
+  const categories = [
+    ['all', 'Todos'], ['arabe', 'Árabes'], ['disenador', 'Diseñador'], ['nicho', 'Nicho']
+  ];
   const money = new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN' });
   const date = new Intl.DateTimeFormat('es-PE', {
     timeZone: 'America/Lima', dateStyle: 'short', timeStyle: 'short'
@@ -44,9 +47,15 @@
     const id = ++lineSequence;
     const row = document.createElement('div');
     row.className = 'staff-line';
+    row.dataset.category = 'all';
     row.innerHTML = `
       <div class="field-group staff-product">
         <label for="sale-product-${id}">Perfume</label>
+        <div class="staff-categories" role="group" aria-label="Categoría del perfume">
+          ${categories.map(([value, label]) => `
+            <button type="button" data-sale-category="${value}" aria-controls="sale-results-${id}"
+              aria-pressed="${value === 'all'}">${label}</button>`).join('')}
+        </div>
         <input id="sale-product-${id}" type="search" data-search class="field-input"
           placeholder="Nombre o marca" autocomplete="off" aria-controls="sale-results-${id}" />
         <input type="hidden" data-product />
@@ -85,10 +94,12 @@
     const terms = fold(query).trim().split(/\s+/);
     const matches = products.filter(product => {
       const name = fold(`${product.nombre} ${product.marca}`);
-      return available(product) && terms.every(term => name.includes(term));
+      return available(product) &&
+        (row.dataset.category === 'all' || product.categoria === row.dataset.category) &&
+        terms.every(term => name.includes(term));
     });
     results.replaceChildren();
-    for (const product of matches.slice(0, 8)) {
+    for (const product of matches) {
       const button = document.createElement('button');
       button.type = 'button';
       button.dataset.pick = product.id;
@@ -291,6 +302,16 @@
   lines.addEventListener('click', event => {
     const row = event.target.closest('.staff-line');
     if (!row) return;
+    const category = event.target.closest('[data-sale-category]');
+    if (category) {
+      row.dataset.category = category.dataset.saleCategory;
+      for (const button of row.querySelectorAll('[data-sale-category]')) {
+        button.setAttribute('aria-pressed', String(button === category));
+      }
+      if (!row.querySelector('[data-product]').value) row.querySelector('[data-search]').value = '';
+      showResults(row, '');
+      return;
+    }
     const pick = event.target.closest('[data-pick]');
     if (pick) {
       const product = products.find(item => item.id === pick.dataset.pick);

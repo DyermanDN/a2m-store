@@ -111,6 +111,30 @@ body.modal-open {
   grid-column: 1 / -1;
 }
 
+.staff-categories {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.staff-categories button {
+  padding: 4px 2px;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.staff-categories button[aria-pressed="true"] {
+  background: var(--pedestal);
+  border-color: var(--muted);
+  font-weight: 700;
+}
+
 .staff-results {
   max-height: 204px;
   overflow-y: auto;
