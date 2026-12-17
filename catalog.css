@@ -739,6 +739,9 @@ body.header-hidden .pdp-media { top: 20px; }
 .bag-empty { padding: 40px 0; display: grid; gap: 20px; justify-items: start; }
 .bag-empty p { font-size: 16px; }
 .drawer-foot { padding: 18px 24px 24px; border-top: 1px solid var(--line); }
+.bag-wholesale { margin: 8px 0 14px; }
+.bag-wholesale label { display: block; margin-bottom: 4px; font-size: 13px; }
+.bag-wholesale input { width: 100%; font-size: 16px; }
 .sum-row { display: flex; justify-content: space-between; padding: 4px 0; }
 .sum-row.muted { color: var(--muted); }
 .sum-row.total { font-weight: 600; padding: 14px 0 18px; margin-top: 8px; border-top: 1px solid var(--line); }

@@ -1,4 +1,5 @@
 import { pool } from './db-postgres.mjs';
+import { unitPrice, wholesaleMinimum } from './pricing.js';
 
 export const salesSchema = `
   CREATE TABLE IF NOT EXISTS ventas_internas (
@@ -73,7 +74,7 @@ export async function createStaffSale(user, body) {
     }
 
     const { rows: products } = await client.query(`
-      SELECT id, nombre, precio_soles, sizes, tamanio_ml, stock, agotado, activo
+      SELECT id, nombre, precio_soles, precio_mayor_soles, sizes, tamanio_ml, stock, agotado, activo
       FROM productos WHERE id = ANY($1::text[]) ORDER BY id COLLATE "C" FOR UPDATE
     `, [[...quantities.keys()]]);
     const byId = new Map(products.map(product => [product.id, product]));
@@ -87,6 +88,7 @@ export async function createStaffSale(user, body) {
     }
 
     let totalCents = 0;
+    const wholesale = items.reduce((sum, item) => sum + item.cantidad, 0) >= wholesaleMinimum;
     const lines = items.map(item => {
       const product = byId.get(item.producto);
       const sizes = Array.isArray(product.sizes) && product.sizes.length
@@ -95,7 +97,7 @@ export async function createStaffSale(user, body) {
       const sizeIndex = sizes.findIndex(size => Number(size.ml) === item.ml);
       if (sizeIndex === -1) throw new SalesError(409, 'Una presentación cambió. Vuelve a elegirla.');
       const price = sizeIndex === 0 ? product.precio_soles : (sizes[sizeIndex].price ?? product.precio_soles);
-      const cents = Math.round(Number(price) * 100);
+      const cents = Math.round(unitPrice(price, product.precio_soles, product.precio_mayor_soles, wholesale) * 100);
       if (!Number.isSafeInteger(cents) || cents < 0) throw new SalesError(409, 'El precio de una presentación no es válido.');
       totalCents += cents * item.cantidad;
       return {

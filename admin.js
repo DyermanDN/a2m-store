@@ -2,6 +2,8 @@
    A2M — LÓGICA DEL CATÁLOGO Y PEDIDOS (VISTA DE BOUTIQUE LIMPIA Y SIMPLE)
    ========================================================================== */
 
+import './admin-sales.js';
+
 (function () {
   'use strict';
 
@@ -56,6 +58,7 @@
   const fMarca = document.getElementById('prod-marca');
   const fCat = document.getElementById('prod-categoria');
   const fPrecio = document.getElementById('prod-precio');
+  const fPrecioMayor = document.getElementById('prod-precio-mayor');
   const fStock = document.getElementById('prod-stock');
   const fImg = document.getElementById('prod-imagen');
   const fFileUpload = document.getElementById('prod-file-upload');
@@ -240,6 +243,7 @@
               <h3 class="card-title">${esc(p.nombre)}</h3>
               <span class="card-price">S/ ${parseFloat(p.precio_soles).toFixed(2)}</span>
             </div>
+            ${p.precio_mayor_soles != null ? `<p class="card-notes">Por mayor: S/ ${Number(p.precio_mayor_soles).toFixed(2)}</p>` : ''}
             ${notes.length ? `<p class="card-notes">${esc(notes.slice(0, 3).join(' · '))}</p>` : ''}
           </div>
 
@@ -386,6 +390,7 @@
     fMarca.value = prod.marca || '';
     fCat.value = prod.categoria || 'arabe';
     fPrecio.value = parseFloat(prod.precio_soles || 0).toFixed(2);
+    fPrecioMayor.value = prod.precio_mayor_soles ?? '';
     fStock.value = prod.stock ?? 0;
     fImg.value = prod.imagen_url || 'assets/catalog/khamrah.webp';
     prevImg.src = fImg.value;
@@ -438,6 +443,11 @@
   formProd.addEventListener('submit', async (e) => {
     e.preventDefault();
     const editId = fId.value.trim();
+    if (fPrecioMayor.value && fPrecioMayor.valueAsNumber >= fPrecio.valueAsNumber) {
+      showToast('El precio por mayor debe ser menor que el precio por unidad.');
+      fPrecioMayor.focus();
+      return;
+    }
     const notasArray = fNotas.value
       .split(',')
       .map(s => s.trim())
@@ -448,6 +458,7 @@
       marca: fMarca.value.trim(),
       categoria: fCat.value,
       precio_soles: parseFloat(fPrecio.value),
+      precio_mayor_soles: fPrecioMayor.value ? fPrecioMayor.valueAsNumber : null,
       stock: parseInt(fStock.value, 10),
       imagen_url: fImg.value.trim(),
       notas: notasArray,
@@ -532,6 +543,8 @@
           <div class="order-col-address">
             <strong>${esc(dirCalle)}</strong>
             <span>${esc(dirZona)}${dirRef ? ` — ${esc(dirRef)}` : ''}</span>
+            ${o.es_mayorista ? `<span>Mayorista · Envío por coordinar</span>
+              <a href="https://wa.me/${String(dir.telefono || '').replace(/\D/g, '')}" target="_blank" rel="noopener noreferrer">WhatsApp ${esc(dir.telefono || '')}</a>` : ''}
           </div>
 
           <div class="order-col-items">

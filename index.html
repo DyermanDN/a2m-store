@@ -187,7 +187,7 @@
          ========================================================= -->
     <div id="view-catalog" style="clip-path: polygon(0 0, 0 0, 0 100%, 0 100%); pointer-events: none;">
       <div class="promo-strip">
-        <p>Envío de cortesía en pedidos desde S/ 150 · Muestras incluidas en cada compra.</p>
+        <p>Envío gratis por unidad · Precios por mayor desde 3 perfumes.</p>
       </div>
 
       <main id="main">
@@ -306,6 +306,12 @@
       <div class="sum-row"><span>Subtotal</span><span id="bag-subtotal">S/ 0</span></div>
       <div class="sum-row muted"><span>Envío</span><span id="bag-shipping">Gratis</span></div>
       <div class="sum-row total"><span>Total</span><span id="bag-total">S/ 0</span></div>
+      <div id="bag-wholesale" class="bag-wholesale" hidden>
+        <p id="bag-wholesale-note" class="ship-hint"></p>
+        <label for="bag-whatsapp">WhatsApp para tu entrega</label>
+        <input id="bag-whatsapp" class="form-input" type="tel" autocomplete="tel"
+          pattern="(\+51)?[ ]*9[0-9]{8}" maxlength="14" placeholder="9 dígitos" required />
+      </div>
       <button class="btn btn-solid btn-block" id="checkout-btn">Continuar compra</button>
       <p class="checkout-note" id="checkout-note" hidden></p>
     </div>
@@ -469,7 +475,7 @@
   <script src="rain-engine.js"></script>
   <script src="storefront.js"></script>
   <script src="catalog-data.js"></script>
-  <script src="catalog.js"></script>
+  <script type="module" src="catalog.js"></script>
   <script src="wipe.js"></script>
   <script src="auth.js"></script>
 </body>

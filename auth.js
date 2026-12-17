@@ -468,7 +468,7 @@
     }
     if (orderSub) {
       orderSub.textContent = isPaid
-        ? 'Tu pago fue procesado y tu pedido está listo para despacho.'
+        ? (pedido.es_mayorista ? 'Te contactaremos por WhatsApp para coordinar el envío.' : 'Tu pago fue procesado y tu pedido está listo para despacho.')
         : 'Verifica los detalles de tu entrega y elige tu medio de pago.';
     }
 
@@ -581,14 +581,15 @@
         </div>
         <div class="order-total-row">
           <span>Envío a domicilio</span>
-          <span>${Number(envio) === 0 ? 'De cortesía' : `S/ ${envio}`}</span>
+          <span>${pedido.es_mayorista ? 'Por coordinar' : Number(envio) === 0 ? 'De cortesía' : `S/ ${envio}`}</span>
         </div>
         <div class="order-total-row is-total">
-          <span>Total</span>
+          <span>${pedido.es_mayorista ? 'Total de perfumes' : 'Total'}</span>
           <span>S/ ${total}</span>
         </div>
       </div>
 
+      ${pedido.es_mayorista ? '<p class="ship-hint">Te contactaremos por WhatsApp para coordinar la entrega y el costo del envío. Ese costo se paga por separado.</p>' : ''}
       ${paymentSectionHTML}
     `;
 

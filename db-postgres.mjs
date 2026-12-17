@@ -5,6 +5,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
+import { unitPrice, wholesaleMinimum } from './pricing.js';
+
+export const pricingSchema = `
+  ALTER TABLE productos ADD COLUMN IF NOT EXISTS precio_mayor_soles NUMERIC(10,2)
+    CONSTRAINT productos_precio_mayor_soles_check
+    CHECK (precio_mayor_soles > 0 AND precio_mayor_soles < precio_soles);
+  ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS es_mayorista BOOLEAN NOT NULL DEFAULT false;
+`;
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -166,6 +174,7 @@ export async function initDatabase() {
       CREATE INDEX IF NOT EXISTS idx_productos_categoria ON productos(categoria);
     `);
 
+    await client.query(pricingSchema);
     // Si la tabla productos está vacía, poblarla automáticamente con el catálogo inicial
     const prodCount = await client.query('SELECT COUNT(*) FROM productos');
     if (parseInt(prodCount.rows[0].count, 10) === 0) {
@@ -371,7 +380,7 @@ export async function updateUserProfile(userId, { ciudad, distrito, direccion, r
   return res.rows[0];
 }
 
-export async function createOrder({ userId, items, costoEnvio = 0, metodoPago = 'PENDIENTE' }) {
+export async function createOrder({ userId, items, whatsapp, metodoPago = 'PENDIENTE' }) {
   if (!items || !items.length) {
     throw new Error('La bolsa de compras no contiene artículos.');
   }
@@ -403,7 +412,15 @@ export async function createOrder({ userId, items, costoEnvio = 0, metodoPago = 
 
     // Validar stock y precios reales desde PostgreSQL antes de crear el pedido
     const verifiedItems = [];
-    let subtotal = 0;
+    let subtotalCents = 0;
+    const quantitiesByLine = items.map(item => Number(item?.qty ?? item?.cantidad ?? 1));
+    if (quantitiesByLine.some(qty => !Number.isInteger(qty) || qty < 1 || qty > 999)) throw new Error('Stock: cantidad inválida.');
+    const wholesale = quantitiesByLine.reduce((total, qty) => total + qty, 0) >= wholesaleMinimum;
+    if (wholesale) {
+      const phone = typeof whatsapp === 'string' ? whatsapp.trim().replace(/[\s-]/g, '') : '';
+      if (!/^(?:\+51)?9\d{8}$/.test(phone)) throw new Error('Ingresa un número de WhatsApp peruano válido para coordinar el envío.');
+      direccionEnvio.telefono = phone.startsWith('+51') ? phone : '+51' + phone;
+    }
 
     const quantities = new Map();
     const orderedItems = [...items].sort((a, b) => {
@@ -420,43 +437,30 @@ export async function createOrder({ userId, items, costoEnvio = 0, metodoPago = 
       const requestedMl = parseInt(it.ml || 0, 10);
 
       const prodRes = await client.query(
-        'SELECT id, nombre, precio_soles, sizes, stock, agotado, imagen_url FROM productos WHERE id = $1 AND activo FOR UPDATE',
+        'SELECT id, nombre, precio_soles, precio_mayor_soles, tamanio_ml, sizes, stock, agotado, imagen_url FROM productos WHERE id = $1 AND activo FOR UPDATE',
         [slug]
       );
 
-      let unitPrice = parseFloat(it.price || it.precio || 0);
-      let prodName = it.name || it.nombre || 'Fragancia A2M';
-      let prodImg = it.image || it.imagen || '';
-
       if (!prodRes.rowCount) throw new Error('Stock: una fragancia ya no está disponible.');
-      if (prodRes.rows.length > 0) {
-        const dbProd = prodRes.rows[0];
-        if (dbProd.agotado || dbProd.stock < combined) {
-          throw new Error(
-            dbProd.stock <= 0
-              ? `La fragancia "${dbProd.nombre}" se encuentra agotada.`
-              : `Stock insuficiente para "${dbProd.nombre}" (disponibles: ${dbProd.stock} uds).`
-          );
-        }
-
-        prodName = dbProd.nombre || prodName;
-        prodImg = dbProd.imagen_url || prodImg;
-        unitPrice = parseFloat(dbProd.precio_soles) || unitPrice;
-
-        if (Array.isArray(dbProd.sizes) && dbProd.sizes.length > 0 && requestedMl > 0) {
-          const matchedSize = dbProd.sizes.find(s => parseInt(s.ml, 10) === requestedMl);
-          if (matchedSize && !isNaN(parseFloat(matchedSize.price))) {
-            unitPrice = parseFloat(matchedSize.price);
-          }
-        }
+      const dbProd = prodRes.rows[0];
+      if (dbProd.agotado || dbProd.stock < combined) {
+        throw new Error(
+          dbProd.stock <= 0
+            ? `La fragancia "${dbProd.nombre}" se encuentra agotada.`
+            : `Stock insuficiente para "${dbProd.nombre}" (disponibles: ${dbProd.stock} uds).`
+        );
       }
 
-      subtotal += unitPrice * qty;
-      verifiedItems.push({ slug, name: prodName, price: unitPrice, qty, img: prodImg });
+      const sizes = dbProd.sizes?.length ? dbProd.sizes : [{ ml: dbProd.tamanio_ml || 100 }];
+      const sizeIndex = requestedMl ? sizes.findIndex(size => Number(size.ml) === requestedMl) : 0;
+      if (sizeIndex < 0) throw new Error('Stock: esa presentación ya no está disponible.');
+      const retail = sizeIndex === 0 ? dbProd.precio_soles : (sizes[sizeIndex].price ?? dbProd.precio_soles);
+      const price = unitPrice(retail, dbProd.precio_soles, dbProd.precio_mayor_soles, wholesale);
+      subtotalCents += Math.round(price * 100) * qty;
+      verifiedItems.push({ slug, name: dbProd.nombre, price, qty, img: dbProd.imagen_url });
     }
 
-    const envioSoles = subtotal >= 150 ? 0 : parseFloat(costoEnvio || 0);
-    const total = subtotal + envioSoles;
+    const subtotal = subtotalCents / 100;
 
     // Generar número de pedido único evitando colisiones si se borraron filas previas
     const seqRes = await client.query('SELECT COALESCE(MAX(id), 0) + 1 AS next_seq FROM pedidos');
@@ -465,11 +469,11 @@ export async function createOrder({ userId, items, costoEnvio = 0, metodoPago = 
 
     const orderRes = await client.query(`
       INSERT INTO pedidos (
-        numero_pedido, usuario_id, subtotal_soles, costo_envio_soles, total_soles, estado, metodo_pago, direccion_envio
+        numero_pedido, usuario_id, subtotal_soles, costo_envio_soles, total_soles, estado, metodo_pago, direccion_envio, es_mayorista
       )
-      VALUES ($1, $2, $3, $4, $5, 'PENDIENTE', $6, $7)
+      VALUES ($1, $2, $3, 0, $3, 'PENDIENTE', $4, $5, $6)
       RETURNING *
-    `, [numeroPedido, userId, subtotal, envioSoles, total, metodoPago, JSON.stringify(direccionEnvio)]);
+    `, [numeroPedido, userId, subtotal, metodoPago, JSON.stringify(direccionEnvio), wholesale]);
 
     const pedido = orderRes.rows[0];
     const insertedItems = [];
@@ -662,9 +666,9 @@ export async function createProduct(prod) {
     INSERT INTO productos (
       id, nombre, marca, categoria, linea, concentracion, genero, familia,
       precio_soles, tamanio_ml, sizes, stock, agotado, imagen_url, badge,
-      descripcion, notas, activo
+      descripcion, notas, activo, precio_mayor_soles
     )
-    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, true)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, true, $18)
     RETURNING *
   `, [
     finalId,
@@ -683,7 +687,8 @@ export async function createProduct(prod) {
     imageUrl,
     prod.badge || '',
     prod.descripcion || '',
-    JSON.stringify(notas)
+    JSON.stringify(notas),
+    prod.precio_mayor_soles ?? null
   ]);
 
   return res.rows[0];
@@ -713,6 +718,7 @@ export async function updateProduct(id, fields) {
           ELSE sizes
         END,
         stock = COALESCE($6, stock),
+        precio_mayor_soles = CASE WHEN $15 THEN $16::numeric ELSE precio_mayor_soles END,
         agotado = COALESCE($7, agotado),
         descripcion = COALESCE($8, descripcion),
         imagen_url = COALESCE($9, imagen_url),
@@ -737,7 +743,9 @@ export async function updateProduct(id, fields) {
     u.concentracion !== undefined ? String(u.concentracion).trim() : null,
     u.familia !== undefined ? String(u.familia).trim().toLowerCase() : null,
     notasArr !== null ? JSON.stringify(notasArr) : null,
-    id
+    id,
+    Object.hasOwn(u, 'precio_mayor_soles'),
+    u.precio_mayor_soles ?? null
   ]);
 
   if (res.rows.length === 0) throw new Error('Producto no encontrado.');

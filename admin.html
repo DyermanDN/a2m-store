@@ -107,7 +107,7 @@
         </fieldset>
         <p id="sale-feedback" class="staff-feedback" role="status"></p>
         <div class="staff-checkout">
-          <div class="staff-total"><span>Total</span><output id="sale-total">S/ 0.00</output></div>
+          <div class="staff-total"><span id="sale-total-label">Total por unidad</span><output id="sale-total">S/ 0.00</output></div>
           <button type="submit" id="sale-submit" class="btn-primary" disabled>Registrar venta</button>
         </div>
       </form>
@@ -242,8 +242,13 @@
             </div>
 
             <div class="field-group">
-              <label for="prod-precio">Precio (S/)</label>
-              <input type="number" id="prod-precio" class="field-input" step="0.5" min="1" placeholder="65.00" required />
+              <label for="prod-precio">Precio por unidad (S/)</label>
+              <input type="number" id="prod-precio" class="field-input" step="0.01" min="0.01" placeholder="65.00" required />
+            </div>
+            <div class="field-group">
+              <label for="prod-precio-mayor">Precio por mayor (S/)</label>
+              <input type="number" id="prod-precio-mayor" class="field-input" step="0.01" min="0.01" placeholder="Opcional" />
+              <small>Desde 3 unidades combinadas. En otros tamaños se aplica el mismo porcentaje de descuento.</small>
             </div>
 
             <div class="field-group">
@@ -284,7 +289,6 @@
       <button type="button" id="sale-cancel-confirm" class="btn-primary">Anular venta</button>
     </div>
   </dialog>
-  <script src="admin-sales.js"></script>
-  <script src="admin.js"></script>
+  <script type="module" src="admin.js"></script>
 </body>
 </html>

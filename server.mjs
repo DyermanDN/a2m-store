@@ -275,7 +275,7 @@ export async function handleApiRequest(req, res) {
         const pedido = await createOrder({
           userId: currentUser.id,
           items: body.items,
-          costoEnvio: body.costoEnvio || 0,
+          whatsapp: body.whatsapp,
           metodoPago: body.metodoPago || 'PENDIENTE'
         });
 
@@ -501,6 +501,9 @@ export async function handleApiRequest(req, res) {
       return sendJson(res, 404, { ok: false, error: 'Ruta API no encontrada' });
 
     } catch (apiErr) {
+      if (apiErr.code === '23514' && apiErr.constraint === 'productos_precio_mayor_soles_check') {
+        return sendJson(res, 400, { ok: false, error: 'El precio por mayor debe ser positivo y menor que el precio por unidad.' });
+      }
       if (apiErr instanceof SalesError) {
         return sendJson(res, apiErr.status, { ok: false, error: apiErr.message });
       }
@@ -515,7 +518,7 @@ export async function handleApiRequest(req, res) {
         apiErr.message.includes('incorrectos') ||
         apiErr.message.includes('Stock') ||
         apiErr.message.includes('agotada') ||
-        apiErr.message.includes('dirección')
+        apiErr.message.includes('dirección') || apiErr.message.includes('WhatsApp')
       ) ? 400 : 500;
       return sendJson(res, statusCode, { ok: false, error: apiErr.message || 'Error interno' });
     }
@@ -603,6 +606,7 @@ export const _NFT_STATIC_HINTS = [
   path.join(__dirname, 'wipe.css'),
   path.join(__dirname, 'storefront.js'),
   path.join(__dirname, 'catalog.js'),
+  path.join(__dirname, 'pricing.js'),
   path.join(__dirname, 'admin.js'),
   path.join(__dirname, 'auth.js'),
   path.join(__dirname, 'rain-engine.js'),

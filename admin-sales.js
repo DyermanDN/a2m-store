@@ -1,3 +1,5 @@
+import { unitPrice, wholesaleMinimum } from './pricing.js';
+
 (() => {
   const get = id => document.getElementById(id);
   const form = get('staff-sale-form');
@@ -187,11 +189,15 @@
       const qty = row.querySelector('[data-qty]').valueAsNumber;
       if (id && Number.isInteger(qty) && qty > 0) counts.set(id, (counts.get(id) ?? 0) + qty);
     }
+    const wholesale = [...counts.values()].reduce((sum, qty) => sum + qty, 0) >= wholesaleMinimum;
     for (const row of lines.children) {
       const id = row.querySelector('[data-product]').value;
       const size = row.querySelector('[data-size]').selectedOptions[0];
       const qty = row.querySelector('[data-qty]').valueAsNumber;
       const product = products.find(item => item.id === id);
+      if (product) for (const option of row.querySelector('[data-size]').options) {
+        option.textContent = `${option.value} ml · ${money.format(unitPrice(option.dataset.price, product.precio_soles, product.precio_mayor_soles, wholesale))}`;
+      }
       const stock = available(product);
       const overStock = product && counts.get(id) > stock;
       const stockLabel = row.querySelector('.staff-availability');
@@ -205,9 +211,10 @@
         continue;
       }
       if (overStock) valid = false;
-      total += Math.round(Number(size.dataset.price) * 100) * qty;
+      total += Math.round(unitPrice(size.dataset.price, product.precio_soles, product.precio_mayor_soles, wholesale) * 100) * qty;
     }
     get('sale-total').textContent = money.format(total / 100);
+    get('sale-total-label').textContent = wholesale ? 'Total por mayor' : 'Total por unidad';
     submit.disabled = busy || (!pendingSale && (!valid || get('sale-items').disabled));
     submit.textContent = pendingSale ? 'Reintentar registro' : 'Registrar venta';
     for (const button of lines.querySelectorAll('[data-remove]')) {

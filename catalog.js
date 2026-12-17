@@ -3,6 +3,8 @@
    Categorías: Árabe, Diseñador, Nicho.
    Filtros: Categoría, Género, Precio, Marca (Tamaño eliminado).
    ========================================================= */
+import { unitPrice, wholesaleMinimum, wholesaleDeliveryNote } from './pricing.js';
+
 (() => {
   'use strict';
 
@@ -28,8 +30,6 @@
   ];
   const SORTS = ['featured', 'newest', 'price-desc', 'price-asc'];
   const GENDER_ADJ = { women: "Para mujer", men: "Para hombre", unisex: 'Unisex' };
-  const FREE_SHIPPING_FROM = 150;
-  const SHIPPING_FEE = 12;
   const SEARCH_INDEX = new Map(PRODUCTS.map(p => [p.id, fold([
     p.name, p.brand, p.concentration, CATALOG_CATEGORIES[p.category] || '', CATALOG_FAMILIES[p.family], CATALOG_GENDERS[p.gender], ...p.notes
   ].join(' '))]));
@@ -408,6 +408,7 @@
           <h1 class="pdp-name">${esc(p.name)}</h1>
           <p class="pdp-sub">${esc(subtitle(p))}</p>
           <p class="pdp-price" id="pdp-price">${priceText} ${isOOS ? '<span class="oos-tag">Agotado</span>' : ''}</p>
+          <p class="pdp-sub" id="pdp-wholesale-price" ${p.wholesalePrice == null ? 'hidden' : ''}>${p.wholesalePrice == null ? '' : `${money(unitPrice(chosen?.price ?? p.sizes[0].price, p.sizes[0].price, p.wholesalePrice, true))} por mayor · Desde 3 unidades en total`}</p>
 
           <fieldset class="size-picker">
             <legend>Seleccionar tamaño</legend>
@@ -455,7 +456,7 @@
 
           <details class="pdp-more">
             <summary>Envíos y devoluciones <svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
-            <p>Envío estándar gratis en compras mayores a ${money(FREE_SHIPPING_FROM)}. En pedidos menores el costo de envío es de ${money(SHIPPING_FEE)}. Frascos sellados cuentan con garantía de devolución de hasta 30 días.</p>
+            <p>Envío gratis para compras por unidad. Desde 3 perfumes, incluso distintos, aplican los precios por mayor y el envío se coordina por WhatsApp. Frascos sellados cuentan con garantía de devolución de hasta 30 días.</p>
           </details>
         </div>
       </div>
@@ -695,6 +696,10 @@
         b.setAttribute('aria-pressed', String(on));
       });
       $('#pdp-price').textContent = money(p.sizes.find(s => s.ml === pdpSize).price);
+      if (p.wholesalePrice != null) {
+        const retail = p.sizes.find(s => s.ml === pdpSize).price;
+        $('#pdp-wholesale-price').textContent = `${money(unitPrice(retail, p.sizes[0].price, p.wholesalePrice, true))} por mayor · Desde 3 unidades en total`;
+      }
       $('#size-error').hidden = true;
       $('.size-picker', pdp).classList.remove('has-error');
       return;
@@ -743,8 +748,14 @@
     showAdded(id, ml);
   }
 
-  function linePrice(line) {
-    return BY_ID.get(line.id).sizes.find(s => s.ml === line.ml).price * line.qty;
+  function isWholesaleBag() {
+    return bag.reduce((total, line) => total + line.qty, 0) >= wholesaleMinimum;
+  }
+
+  function linePrice(line, wholesale) {
+    const product = BY_ID.get(line.id);
+    const size = product.sizes.find(s => s.ml === line.ml);
+    return Math.round(unitPrice(size.price, product.sizes[0].price, product.wholesalePrice, wholesale) * 100) * line.qty;
   }
 
   function renderBag() {
@@ -761,13 +772,14 @@
       return;
     }
     foot.hidden = false;
-    const subtotal = bag.reduce((sum, line) => sum + linePrice(line), 0);
-    const shipping = subtotal >= FREE_SHIPPING_FROM ? 0 : SHIPPING_FEE;
-    const missing = FREE_SHIPPING_FROM - subtotal;
+    const wholesale = isWholesaleBag();
+    const subtotal = bag.reduce((sum, line) => sum + linePrice(line, wholesale), 0) / 100;
+    $('#bag-wholesale').hidden = !wholesale;
+    $('#bag-wholesale-note').textContent = wholesaleDeliveryNote;
 
-    list.innerHTML = (missing > 0
-      ? `<p class="ship-hint">Agrega ${money(missing)} más para envío gratis.</p>`
-      : `<p class="ship-hint is-done">¡Tu pedido tiene envío gratis!</p>`) +
+    list.innerHTML = (wholesale
+      ? '<p class="ship-hint is-done">Compra por mayor · Desde 3 unidades</p>'
+      : '<p class="ship-hint">Envío gratis por unidad · Precio mayorista desde 3 perfumes</p>') +
       bag.map((line, i) => {
         const p = BY_ID.get(line.id);
         return `
@@ -776,7 +788,7 @@
             <div class="line-info">
               <div class="line-top">
                 <a class="line-name" href="catalog.html?p=${p.id}">${esc(p.name)}</a>
-                <span class="line-price">${money(linePrice(line))}</span>
+                <span class="line-price">${money(linePrice(line, wholesale) / 100)}</span>
               </div>
               <p class="line-sub">${esc(p.brand)}</p>
               <p class="line-sub">${line.ml} ml</p>
@@ -795,8 +807,9 @@
       }).join('');
 
     $('#bag-subtotal').textContent = money(subtotal);
-    $('#bag-shipping').textContent = shipping ? money(shipping) : 'Gratis';
-    $('#bag-total').textContent = money(subtotal + shipping);
+    $('#bag-shipping').textContent = wholesale ? 'Por coordinar' : 'Gratis';
+    $('#bag-total').previousElementSibling.textContent = wholesale ? 'Total de perfumes' : 'Total';
+    $('#bag-total').textContent = money(subtotal);
   }
 
   $('#bag-list').addEventListener('change', e => {
@@ -849,6 +862,8 @@
     // 3. Crear orden
     const checkoutBtn = $('#checkout-btn');
     const noteEl = $('#checkout-note');
+    const whatsapp = $('#bag-whatsapp');
+    if (isWholesaleBag() && !whatsapp.reportValidity()) return;
     const prevText = checkoutBtn.innerHTML;
     checkoutBtn.disabled = true;
     checkoutBtn.innerHTML = '<span>Procesando orden...</span>';
@@ -857,27 +872,22 @@
     try {
       const items = bag.map(line => {
         const p = BY_ID.get(line.id);
-        const size = p.sizes.find(s => s.ml === line.ml) || p.sizes[0];
         return {
           id: p.id,
           name: p.name,
           brand: p.brand,
           ml: line.ml,
-          price: size.price,
           qty: line.qty,
           image: p.image
         };
       });
-
-      const subtotal = items.reduce((sum, it) => sum + (it.price * it.qty), 0);
-      const shipping = subtotal >= FREE_SHIPPING_FROM ? 0 : SHIPPING_FEE;
 
       const res = await fetch('/api/pedidos/crear', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           items,
-          costoEnvio: shipping,
+          whatsapp: isWholesaleBag() ? whatsapp.value : undefined,
           metodoPago: 'PENDIENTE'
         })
       });
@@ -885,6 +895,7 @@
       const data = await res.json();
       if (res.ok && data.ok && data.pedido) {
         bag = [];
+        whatsapp.value = '';
         saveBag();
         renderBag();
         updateHeaderCounts();
@@ -1085,6 +1096,7 @@
             if (pgP.descripcion) local.desc = pgP.descripcion;
             if (parsedNotes.length) local.notes = parsedNotes;
             local.sizes = parsedSizes;
+            local.wholesalePrice = pgP.precio_mayor_soles;
             local.stock = pgP.stock;
             local.outOfStock = Boolean(pgP.agotado || pgP.stock <= 0);
             updateSearchIndexFor(local);
@@ -1099,6 +1111,7 @@
               gender: pgP.genero || 'unisex',
               family: pgP.familia || 'gourmand',
               sizes: parsedSizes,
+              wholesalePrice: pgP.precio_mayor_soles,
               image: pgP.imagen_url || 'assets/catalog/khamrah.webp',
               badge: pgP.badge || '',
               rank: PRODUCTS.length + 1,
@@ -1119,6 +1132,12 @@
           }
         });
 
+        const validBag = bag.filter(line => BY_ID.get(line.id)?.sizes.some(size => size.ml === line.ml));
+        if (validBag.length !== bag.length) {
+          bag = validBag;
+          saveBag();
+        }
+        if (!drawer.hidden) renderBag();
         readURL();
         render();
         lastCatalogSnapshot = snapshot;
