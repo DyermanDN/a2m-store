@@ -5,6 +5,10 @@
   const submit = get('sale-submit');
   const feedback = get('sale-feedback');
   const history = get('sales-history');
+  const cancelDialog = get('sale-cancel-dialog');
+  const cancelConfirm = get('sale-cancel-confirm');
+  const cancelBack = get('sale-cancel-back');
+  const cancelStatus = get('sale-cancel-status');
   const channels = { LIVE: 'Live', PRESENCIAL: 'Presencial', OTRO: 'Otro' };
   const money = new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN' });
   const date = new Intl.DateTimeFormat('es-PE', {
@@ -16,6 +20,7 @@
   let busy = false;
   let lineSequence = 0;
   let historyRequest = 0;
+  let saleToCancel;
 
   async function request(path, options) {
     const response = await fetch('/api/admin/' + path, { cache: 'no-store', ...options });
@@ -186,8 +191,52 @@
       list.append(line);
     }
     card.append(heading, meta, list);
+    if (sale.anulada_at) {
+      const status = document.createElement('p');
+      status.className = 'staff-sale-void';
+      status.textContent = `Anulada · ${date.format(new Date(sale.anulada_at))}${sale.anulada_por ? ' · ' + sale.anulada_por : ''}`;
+      card.append(status);
+    } else {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'btn-secondary staff-void-button';
+      button.textContent = 'Anular venta';
+      button.addEventListener('click', () => {
+        saleToCancel = sale;
+        cancelStatus.textContent = '';
+        get('sale-cancel-summary').textContent = `${channels[sale.canal]} · ${money.format(sale.total_soles)} · ${sale.items.reduce((total, item) => total + item.cantidad, 0)} unidades`;
+        cancelDialog.showModal();
+      });
+      card.append(button);
+    }
     return card;
   }
+
+  cancelBack.addEventListener('click', () => cancelDialog.close());
+  cancelDialog.addEventListener('cancel', event => {
+    if (cancelConfirm.disabled) event.preventDefault();
+  });
+  cancelConfirm.addEventListener('click', async () => {
+    if (!saleToCancel || cancelConfirm.disabled) return;
+    cancelConfirm.disabled = true;
+    cancelBack.disabled = true;
+    try {
+      await send(`ventas/${encodeURIComponent(saleToCancel.id)}/anular`, 'POST', {});
+      cancelStatus.textContent = 'Venta anulada. Stock devuelto al catálogo.';
+      document.dispatchEvent(new Event('a2m:sale-created'));
+      await Promise.all([loadHistory(), !busy && !pendingSale ? loadProducts() : undefined]);
+    } catch (error) {
+      cancelStatus.textContent = error.status && error.status < 500 ? error.message
+        : 'No se pudo confirmar la anulación. Revisa el historial y vuelve a intentarlo si hace falta.';
+      await loadHistory();
+    } finally {
+      saleToCancel = undefined;
+      cancelConfirm.disabled = false;
+      cancelBack.disabled = false;
+      cancelDialog.close();
+      cancelStatus.focus();
+    }
+  });
 
   async function loadHistory(nextPage = page) {
     const current = ++historyRequest;

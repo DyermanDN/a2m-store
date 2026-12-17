@@ -112,6 +112,7 @@
       </form>
       <section class="staff-card" aria-labelledby="staff-history-title">
         <h2 id="staff-history-title">Historial de ventas</h2>
+        <p id="sale-cancel-status" class="staff-feedback" role="status" tabindex="-1"></p>
         <div id="sales-history" aria-live="polite"></div>
         <div class="staff-pagination">
           <button type="button" id="sales-prev" class="btn-secondary" hidden>Anterior</button>
@@ -242,6 +243,15 @@
     </div>
   </div>
 
+  <dialog id="sale-cancel-dialog" class="staff-card" aria-labelledby="sale-cancel-title">
+    <h2 id="sale-cancel-title">Anular venta</h2>
+    <p id="sale-cancel-summary"></p>
+    <p>Las unidades volverán al stock del catálogo y la venta quedará en el historial como anulada.</p>
+    <div class="staff-cancel-actions">
+      <button type="button" id="sale-cancel-back" class="btn-secondary" autofocus>Volver</button>
+      <button type="button" id="sale-cancel-confirm" class="btn-primary">Anular venta</button>
+    </div>
+  </dialog>
   <script src="admin-sales.js"></script>
   <script src="admin.js"></script>
 </body>

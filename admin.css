@@ -251,6 +251,44 @@ body.modal-open {
   padding-inline-start: 16px;
 }
 
+.staff-void-button {
+  color: var(--red);
+  margin-top: 8px;
+  min-height: 44px;
+}
+
+.staff-sale .staff-sale-void {
+  color: var(--red);
+  font-weight: 600;
+}
+
+#sale-cancel-status:empty {
+  display: none;
+}
+
+#sale-cancel-dialog {
+  width: min(420px, calc(100% - 28px));
+  margin: auto;
+  color: var(--ink);
+}
+
+#sale-cancel-dialog::backdrop {
+  background: #19161480;
+}
+
+#sale-cancel-summary {
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+.staff-cancel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
 .staff-pagination, #advisor-form, #advisor-list {
   margin-top: 12px;
 }

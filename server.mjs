@@ -26,7 +26,7 @@ import {
   getAllOrdersAdmin,
   updateOrderStatus
 } from './db-postgres.mjs';
-import { createStaffSale, listStaffSales, listAdvisors, SalesError, setAdvisor } from './db-sales.mjs';
+import { cancelStaffSale, createStaffSale, listStaffSales, listAdvisors, SalesError, setAdvisor } from './db-sales.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = parseInt(process.env.PORT || '3456', 10);
@@ -333,6 +333,14 @@ export async function handleApiRequest(req, res) {
             throw new SalesError(400, 'Página de ventas inválida.');
           }
           return sendJson(res, 200, { ok: true, ...await listStaffSales(currentUser, page) });
+        }
+        const cancelSale = pathname.match(/^\/api\/admin\/ventas\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\/anular$/i);
+        if (cancelSale && req.method === 'POST') {
+          if (!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type'] || '')) {
+            throw new SalesError(415, 'El formato debe ser JSON.');
+          }
+          const venta = await cancelStaffSale(currentUser, cancelSale[1]);
+          return sendJson(res, 200, { ok: true, venta });
         }
 
         if (currentUser.rol !== 'ADMIN') {

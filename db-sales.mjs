@@ -10,6 +10,9 @@ export const salesSchema = `
     items JSONB NOT NULL DEFAULT '[]',
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   );
+  ALTER TABLE ventas_internas
+    ADD COLUMN IF NOT EXISTS anulada_at TIMESTAMPTZ,
+    ADD COLUMN IF NOT EXISTS anulada_por TEXT;
   ALTER TABLE ventas_internas ENABLE ROW LEVEL SECURITY;
   REVOKE ALL ON ventas_internas FROM PUBLIC;
   CREATE INDEX IF NOT EXISTS ventas_internas_fecha ON ventas_internas (created_at DESC, id DESC);
@@ -124,11 +127,60 @@ export async function createStaffSale(user, body) {
 export async function listStaffSales(user, page) {
   const ownSales = user.rol === 'ASESOR';
   const { rows } = await pool.query(`
-    SELECT id, vendedor, canal, total_soles, items, created_at FROM ventas_internas
+    SELECT id, vendedor, canal, total_soles, items, created_at, anulada_at, anulada_por FROM ventas_internas
     ${ownSales ? 'WHERE vendedor_id = $2' : ''}
     ORDER BY created_at DESC, id DESC LIMIT 21 OFFSET $1
   `, ownSales ? [page * 20, user.id] : [page * 20]);
   return { ventas: rows.slice(0, 20), hayMas: rows.length > 20 };
+}
+
+export async function cancelStaffSale(user, id) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows: [staff] } = await client.query('SELECT rol FROM usuarios WHERE id = $1 FOR SHARE', [user.id]);
+    if (!['ADMIN', 'ASESOR'].includes(staff?.rol)) {
+      throw new SalesError(403, 'Tu cuenta no tiene acceso al panel.');
+    }
+    const { rows: [sale] } = await client.query('SELECT * FROM ventas_internas WHERE id = $1 FOR UPDATE', [id]);
+    if (!sale || (staff.rol !== 'ADMIN' && sale.vendedor_id !== user.id)) {
+      throw new SalesError(404, 'No se encontró la venta en tu historial.');
+    }
+    if (sale.anulada_at) {
+      await client.query('COMMIT');
+      return sale;
+    }
+
+    const quantities = new Map();
+    for (const item of sale.items) {
+      quantities.set(item.producto, (quantities.get(item.producto) ?? 0) + item.cantidad);
+    }
+    const { rows: products } = await client.query(`
+      SELECT id FROM productos WHERE id = ANY($1::text[])
+      ORDER BY id COLLATE "C" FOR UPDATE
+    `, [[...quantities.keys()]]);
+    if (products.length !== quantities.size) {
+      throw new SalesError(409, 'No se pudo anular: un perfume de la venta fue eliminado del catálogo.');
+    }
+    for (const product of products) {
+      await client.query(`
+        UPDATE productos SET stock = stock + $1,
+          agotado = CASE WHEN stock = 0 THEN false ELSE agotado END,
+          updated_at = NOW()
+        WHERE id = $2
+      `, [quantities.get(product.id), product.id]);
+    }
+    const { rows: [cancelled] } = await client.query(`
+      UPDATE ventas_internas SET anulada_at = NOW(), anulada_por = $2 WHERE id = $1 RETURNING *
+    `, [id, user.nombres || `DNI ${user.dni}`]);
+    await client.query('COMMIT');
+    return cancelled;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 export async function listAdvisors() {
