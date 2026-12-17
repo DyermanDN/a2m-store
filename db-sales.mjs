@@ -153,15 +153,17 @@ export async function listHistorySellers() {
   })).sort((a, b) => a.name.localeCompare(b.name, 'es') || a.key.localeCompare(b.key));
 }
 
-export async function listReportableStaffSales(from, to) {
+export async function listReportableStaffSales({ from, to, advisor }) {
   const { rows } = await pool.query(`
     SELECT id, vendedor_id, vendedor, canal, total_soles, items, created_at
     FROM ventas_internas
     WHERE anulada_at IS NULL
-      AND created_at >= ($1::date::timestamp AT TIME ZONE 'America/Lima')
-      AND created_at < (($2::date + 1)::timestamp AT TIME ZONE 'America/Lima')
+      AND ($1::date IS NULL OR created_at >= ($1::date::timestamp AT TIME ZONE 'America/Lima'))
+      AND ($2::date IS NULL OR created_at < (($2::date + 1)::timestamp AT TIME ZONE 'America/Lima'))
+      AND ($3::integer IS NULL OR vendedor_id = $3)
+      AND ($4::text IS NULL OR (vendedor_id IS NULL AND vendedor = $4))
     ORDER BY created_at, id
-  `, [from, to]);
+  `, [from, to, advisor?.id ?? null, advisor?.name ?? null]);
   return rows;
 }
 

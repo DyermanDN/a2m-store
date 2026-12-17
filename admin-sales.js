@@ -11,22 +11,27 @@
   const historySeller = get('sales-history-seller');
   const historyClear = get('sales-history-clear');
   const historyFeedback = get('sales-history-feedback');
-  const reportForm = get('sales-report-form');
-  const reportFrom = get('sales-report-from');
-  const reportTo = get('sales-report-to');
-  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Lima' }).format(new Date());
-  reportFrom.value = reportTo.value = today;
-  reportForm.addEventListener('submit', async event => {
-    event.preventDefault();
+  const reportButton = get('sales-report-download');
+
+  function historyScope() {
+    const params = new URLSearchParams();
+    if (historyFrom.value) params.set('desde', historyFrom.value);
+    if (historyTo.value) params.set('hasta', historyTo.value);
+    if (historySeller.value) params.set('asesor', historySeller.value);
+    return params;
+  }
+
+  reportButton.addEventListener('click', async () => {
     const status = get('sales-report-status');
-    if (reportFrom.value > reportTo.value) {
+    const params = historyScope();
+    const from = params.get('desde');
+    const to = params.get('hasta');
+    if (from && to && from > to) {
       status.textContent = 'La fecha Desde debe ser anterior o igual a Hasta.';
       return;
     }
-    const button = reportForm.querySelector('button');
-    button.disabled = true;
+    reportButton.disabled = true;
     status.textContent = 'Preparando Excel…';
-    const params = new URLSearchParams({ desde: reportFrom.value, hasta: reportTo.value });
     try {
       const response = await fetch('/api/admin/ventas.xlsx?' + params);
       if (!response.ok || !response.headers.get('Content-Type')?.includes('spreadsheetml.sheet')) {
@@ -35,7 +40,7 @@
       const url = URL.createObjectURL(await response.blob());
       const link = document.createElement('a');
       link.href = url;
-      link.download = `ventas-a2m-${params.get('desde')}-al-${params.get('hasta')}.xlsx`;
+      link.download = response.headers.get('Content-Disposition')?.match(/filename="([^"]+)"/)?.[1] || 'ventas-a2m.xlsx';
       document.body.append(link);
       link.click();
       link.remove();
@@ -44,7 +49,7 @@
     } catch (error) {
       status.textContent = error.message || 'No se pudo descargar el reporte.';
     } finally {
-      button.disabled = false;
+      reportButton.disabled = false;
     }
   });
   const cancelDialog = get('sale-cancel-dialog');
@@ -320,10 +325,9 @@
       prev.hidden = next.hidden = true;
       return;
     }
-    const params = new URLSearchParams({ pagina: nextPage, estado: status });
-    if (from) params.set('desde', from);
-    if (to) params.set('hasta', to);
-    if (seller) params.set('asesor', seller);
+    const params = historyScope();
+    params.set('pagina', nextPage);
+    params.set('estado', status);
     prev.disabled = next.disabled = true;
     try {
       const data = await request('ventas?' + params);

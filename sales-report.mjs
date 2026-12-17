@@ -30,7 +30,9 @@ export async function buildSalesReport(sales, from, to) {
   const detail = addSheet(book, 'Detalle de ventas', detailCols);
   const advisorSheet = addSheet(book, 'Por asesor', advisorCols);
   const productSheet = addSheet(book, 'Más vendidos', productCols);
-  const subtitle = `Ventas del equipo A2M · Del ${from} al ${to} (Lima)`;
+  const period = from && to ? `Del ${from} al ${to}`
+    : from ? `Desde ${from}` : to ? `Hasta ${to}` : 'Historial completo';
+  const subtitle = `Ventas del equipo A2M · ${period} (Lima)`;
   styleSheet(summary, 'Ventas por canal', subtitle, summaryCols.map(col => col[1]),
     'Incluye ventas registradas por el equipo. Excluye las anuladas.');
   styleSheet(detail, 'Perfumes vendidos', subtitle, detailCols.map(col => col[1]),

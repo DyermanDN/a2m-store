@@ -128,6 +128,21 @@ function validReportDate(value) {
     Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
 }
 
+function salesScope(params, user) {
+  const from = params.get('desde') || null;
+  const to = params.get('hasta') || null;
+  if ((from && !validReportDate(from)) || (to && !validReportDate(to)) || (from && to && from > to)) {
+    throw new SalesError(400, 'Selecciona un rango de fechas válido.');
+  }
+  const seller = params.get('asesor');
+  if (!seller) return { from, to };
+  if (user.rol !== 'ADMIN') throw new SalesError(403, 'Solo puedes consultar tus propias ventas.');
+  const id = /^id:[1-9]\d{0,9}$/.test(seller) ? Number(seller.slice(3)) : null;
+  if (id && id <= 2147483647) return { from, to, advisor: { id } };
+  if (seller.startsWith('nombre:') && seller.length > 7) return { from, to, advisor: { name: seller.slice(7) } };
+  throw new SalesError(400, 'Asesor inválido.');
+}
+
 export async function handleApiRequest(req, res) {
   if (req.method === 'OPTIONS') {
     res.writeHead(204, {
@@ -341,21 +356,8 @@ export async function handleApiRequest(req, res) {
           if (!['todas', 'vigentes', 'anuladas'].includes(status)) {
             throw new SalesError(400, 'Estado de venta inválido.');
           }
-          const from = parsedUrl.searchParams.get('desde') || null;
-          const to = parsedUrl.searchParams.get('hasta') || null;
-          if ((from && !validReportDate(from)) || (to && !validReportDate(to)) || (from && to && from > to)) {
-            throw new SalesError(400, 'Selecciona un rango de fechas válido.');
-          }
-          const seller = parsedUrl.searchParams.get('asesor');
-          let advisor;
-          if (seller) {
-            if (currentUser.rol !== 'ADMIN') throw new SalesError(403, 'Solo puedes consultar tus propias ventas.');
-            const id = /^id:[1-9]\d{0,9}$/.test(seller) ? Number(seller.slice(3)) : null;
-            if (id && id <= 2147483647) advisor = { id };
-            else if (seller.startsWith('nombre:') && seller.length > 7) advisor = { name: seller.slice(7) };
-            else throw new SalesError(400, 'Asesor inválido.');
-          }
-          return sendJson(res, 200, { ok: true, ...await listStaffSales(currentUser, page, status, { from, to, advisor }) });
+          const scope = salesScope(parsedUrl.searchParams, currentUser);
+          return sendJson(res, 200, { ok: true, ...await listStaffSales(currentUser, page, status, scope) });
         }
         const cancelSale = pathname.match(/^\/api\/admin\/ventas\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\/anular$/i);
         if (cancelSale && req.method === 'POST') {
@@ -395,16 +397,14 @@ export async function handleApiRequest(req, res) {
         }
 
         if (pathname === '/api/admin/ventas.xlsx' && req.method === 'GET') {
-          const from = parsedUrl.searchParams.get('desde');
-          const to = parsedUrl.searchParams.get('hasta');
-          if (!validReportDate(from) || !validReportDate(to) || from > to) {
-            throw new SalesError(400, 'Selecciona un rango de fechas válido.');
-          }
+          const scope = salesScope(parsedUrl.searchParams, currentUser);
+          const { from, to } = scope;
           const { buildSalesReport } = await import('./sales-report.mjs');
-          const report = Buffer.from(await buildSalesReport(await listReportableStaffSales(from, to), from, to));
+          const report = Buffer.from(await buildSalesReport(await listReportableStaffSales(scope), from, to));
+          const period = from && to ? `${from}-al-${to}` : from ? `desde-${from}` : to ? `hasta-${to}` : 'historico';
           res.writeHead(200, {
             'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            'Content-Disposition': `attachment; filename="ventas-a2m-${from}-al-${to}.xlsx"`,
+            'Content-Disposition': `attachment; filename="ventas-a2m-${period}.xlsx"`,
             'Content-Length': report.length,
             'Cache-Control': 'private, no-store'
           });
