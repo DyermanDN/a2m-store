@@ -175,10 +175,33 @@
           <div class="admin-metrics-inline">
             <span><strong id="stat-orders">0</strong> pedidos</span>
             <span class="dot">·</span>
-            <span>Ventas web: <strong id="stat-sales">S/ 0.00</strong></span>
+            <span>Cobrado <strong id="stat-sales">S/ 0.00</strong></span>
+            <span class="dot">·</span>
+            <span>Por cobrar <strong id="stat-pending">S/ 0.00</strong></span>
           </div>
         </div>
       </header>
+      <div class="admin-catalog-toolbar order-filters" role="group" aria-label="Filtros de pedidos web">
+        <div class="field-group">
+          <label for="web-order-type">Tipo de compra</label>
+          <select id="web-order-type" class="field-input">
+            <option value="">Todos</option>
+            <option value="retail">Por unidad</option>
+            <option value="wholesale">Por mayor</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label for="web-order-status">Estado</label>
+          <select id="web-order-status" class="field-input">
+            <option value="">Todos</option>
+            <option value="PENDIENTE">Pendiente</option>
+            <option value="PAGADO">Pagado</option>
+            <option value="ENVIADO">Enviado</option>
+            <option value="ENTREGADO">Entregado</option>
+            <option value="CANCELADO">Cancelado</option>
+          </select>
+        </div>
+      </div>
       <div id="orders-list" class="orders-grid">
         <div class="empty-state">Cargando pedidos...</div>
       </div>

@@ -934,9 +934,35 @@ body.modal-open {
   border-radius: 14px;
   padding: 20px 24px;
   display: grid;
-  grid-template-columns: 160px 1.2fr 1fr 140px 170px;
-  align-items: center;
+  grid-template-columns: minmax(130px, .9fr) minmax(0, 1.4fr) minmax(0, 1.1fr) minmax(100px, .75fr) minmax(130px, .85fr);
+  align-items: start;
   gap: 20px;
+}
+
+.order-filters { justify-content: flex-start; }
+.order-filters .field-group { margin: 0; flex: 0 1 180px; }
+.order-filters .field-input, .select-order-status { min-height: 44px; }
+.order-row-card > div { min-width: 0; overflow-wrap: anywhere; }
+.order-col-id span, .order-col-address span, .order-col-total span { display: block; }
+.order-col-id .order-type {
+  display: inline-block;
+  width: fit-content;
+  margin-top: 6px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--pedestal);
+  color: var(--ink);
+  font-weight: 600;
+}
+.order-col-id .order-type.is-wholesale { background: var(--green-bg); color: var(--green); }
+.order-col-address .order-delivery { margin-top: 5px; }
+.order-whatsapp {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 600;
 }
 
 .order-col-id strong {

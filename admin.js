@@ -29,6 +29,10 @@ import './admin-sales.js';
   const statOos = document.getElementById('stat-oos');
   const statOrders = document.getElementById('stat-orders');
   const statSales = document.getElementById('stat-sales');
+  const statPending = document.getElementById('stat-pending');
+  const webOrderType = document.getElementById('web-order-type');
+  const webOrderStatus = document.getElementById('web-order-status');
+  const orderMoney = new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN' });
   const adminDniBadge = document.getElementById('admin-dni-badge');
 
   const countAll = document.getElementById('count-all');
@@ -167,8 +171,6 @@ import './admin-sales.js';
         statProds.textContent = s.totalProductos;
         statStock.textContent = s.totalStock;
         statOos.textContent = s.totalAgotados;
-        statOrders.textContent = s.totalPedidos;
-        statSales.textContent = `S/ ${s.totalVentas.toLocaleString('es-PE', { minimumFractionDigits: 2 })}`;
       }
     } catch {}
   }
@@ -499,20 +501,45 @@ import './admin-sales.js';
     }
   }
 
+  function orderStatus(status) {
+    if (status === 'PENDIENTE_PAGO') return 'PENDIENTE';
+    if (status === 'EN_CAMINO') return 'ENVIADO';
+    return status;
+  }
+
   function renderOrders() {
-    if (!orders.length) {
-      ordersList.innerHTML = `<div class="empty-state">Aún no hay pedidos registrados.</div>`;
+    const visible = orders.filter(order => {
+      const type = order.es_mayorista ? 'wholesale' : 'retail';
+      return (!webOrderType.value || webOrderType.value === type) &&
+        (!webOrderStatus.value || webOrderStatus.value === orderStatus(order.estado));
+    });
+    let collected = 0;
+    let pending = 0;
+    for (const order of visible) {
+      const status = orderStatus(order.estado);
+      const cents = Math.round(Number(order.total_soles) * 100);
+      if (status === 'CANCELADO') continue;
+      if (order.pago_info || ['PAGADO', 'ENVIADO', 'ENTREGADO'].includes(status)) collected += cents;
+      else if (status === 'PENDIENTE') pending += cents;
+    }
+    statOrders.textContent = visible.length;
+    statSales.textContent = orderMoney.format(collected / 100);
+    statPending.textContent = orderMoney.format(pending / 100);
+    if (!visible.length) {
+      ordersList.innerHTML = '<div class="empty-state">No hay pedidos que coincidan.</div>';
       return;
     }
 
-    ordersList.innerHTML = orders.map(o => {
+    ordersList.innerHTML = visible.map(o => {
       const fecha = new Date(o.created_at).toLocaleDateString('es-PE', {
-        day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'
+        day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'America/Lima'
       });
-      const itemsText = (o.items || []).map(i => `${i.cantidad}× ${esc(i.nombre_producto)}`).join('<br>');
+      const items = o.items || [];
+      const units = items.reduce((sum, item) => sum + Number(item.cantidad), 0);
+      const itemsText = items.map(i => `${i.cantidad}× ${esc(i.nombre_producto)}`).join('<br>');
       const pagoInfo = o.pago_info || null;
       const isPaidStatus = o.estado === 'PAGADO' || o.estado === 'ENVIADO' || o.estado === 'EN_CAMINO' || o.estado === 'ENTREGADO';
-      const canal = pagoInfo
+      const canal = o.estado === 'CANCELADO' ? 'Cancelado' : pagoInfo
         ? `${pagoInfo.canal === 'YAPE' ? 'Yape' : 'Tarjeta'} · #${esc(pagoInfo.autorizacion_codigo)}`
         : (isPaidStatus ? 'Pagado' : (o.estado === 'CANCELADO' ? 'Cancelado' : 'Pago pendiente'));
 
@@ -530,6 +557,9 @@ import './admin-sales.js';
       const dirCalle = dir.direccion || o.direccion || 'Sin dirección especificada';
       const dirZona = [dir.distrito || o.distrito_envio, dir.ciudad || o.ciudad_envio].filter(Boolean).join(', ');
       const dirRef = dir.referencia || o.referencia_envio || '';
+      const phone = String(dir.telefono || '').replace(/\D/g, '');
+      const delivery = o.es_mayorista ? 'Envío por coordinar' :
+        Number(o.costo_envio_soles) > 0 ? 'Envío ' + orderMoney.format(o.costo_envio_soles) : 'Envío gratis';
       const isPending = o.estado === 'PENDIENTE' || o.estado === 'PENDIENTE_PAGO';
       const isShipped = o.estado === 'ENVIADO' || o.estado === 'EN_CAMINO';
 
@@ -537,14 +567,16 @@ import './admin-sales.js';
         <article class="order-row-card">
           <div class="order-col-id">
             <strong>${esc(o.numero_pedido)}</strong>
-            <span>${esc(fecha)} · DNI ${esc(o.cliente_dni || dir.dni || '')}</span>
+            <span>${esc(fecha)}</span>
+            <span class="order-type${o.es_mayorista ? ' is-wholesale' : ''}">${o.es_mayorista ? 'Por mayor' : 'Por unidad'} · ${units} u.</span>
           </div>
 
           <div class="order-col-address">
-            <strong>${esc(dirCalle)}</strong>
+            <strong>${esc(dir.nombres || 'Cliente')}</strong>
+            <span>${esc(dirCalle)}</span>
             <span>${esc(dirZona)}${dirRef ? ` — ${esc(dirRef)}` : ''}</span>
-            ${o.es_mayorista ? `<span>Mayorista · Envío por coordinar</span>
-              <a href="https://wa.me/${String(dir.telefono || '').replace(/\D/g, '')}" target="_blank" rel="noopener noreferrer">WhatsApp ${esc(dir.telefono || '')}</a>` : ''}
+            <span class="order-delivery">${delivery}</span>
+            ${o.es_mayorista && phone && o.estado !== 'CANCELADO' ? `<a class="order-whatsapp" href="https://wa.me/${phone}" target="_blank" rel="noopener noreferrer">Coordinar por WhatsApp ↗</a>` : ''}
           </div>
 
           <div class="order-col-items">
@@ -553,11 +585,12 @@ import './admin-sales.js';
 
           <div class="order-col-total">
             <strong>S/ ${parseFloat(o.total_soles).toFixed(2)}</strong>
+            ${o.es_mayorista ? '<span>Solo perfumes</span>' : ''}
             <span>${canal}</span>
           </div>
 
           <div>
-            <select class="field-input field-input-sm select-order-status" data-order-id="${o.id}">
+            <select class="field-input field-input-sm select-order-status" data-order-id="${o.id}" aria-label="Estado del pedido ${esc(o.numero_pedido)}">
               <option value="PENDIENTE" ${isPending ? 'selected' : ''}>Pendiente</option>
               <option value="PAGADO" ${o.estado === 'PAGADO' ? 'selected' : ''}>Pagado</option>
               <option value="ENVIADO" ${isShipped ? 'selected' : ''}>Enviado</option>
@@ -569,6 +602,9 @@ import './admin-sales.js';
       `;
     }).join('');
   }
+
+  webOrderType.addEventListener('change', renderOrders);
+  webOrderStatus.addEventListener('change', renderOrders);
 
   ordersList.addEventListener('change', async (e) => {
     if (!e.target.classList.contains('select-order-status')) return;
@@ -600,7 +636,7 @@ import './admin-sales.js';
     }
 
     const view = button.dataset.view;
-    if (view === 'orders') Promise.all([loadOrders(), loadStats()]);
+    if (view === 'orders') loadOrders();
     else if (view === 'prods') Promise.all([loadProducts(), loadStats()]);
     else document.dispatchEvent(new CustomEvent('a2m:staff-view', { detail: view }));
   });
