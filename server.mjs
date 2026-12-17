@@ -26,6 +26,7 @@ import {
   getAllOrdersAdmin,
   updateOrderStatus
 } from './db-postgres.mjs';
+import { createStaffSale, listStaffSales, listAdvisors, SalesError, setAdvisor } from './db-sales.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = parseInt(process.env.PORT || '3456', 10);
@@ -81,6 +82,7 @@ function sendJson(res, statusCode, data, extraHeaders = {}) {
   res.writeHead(statusCode, {
     'Content-Type': 'application/json; charset=utf-8',
     'Content-Length': Buffer.byteLength(json),
+    'Cache-Control': 'no-store',
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization',
@@ -311,11 +313,45 @@ export async function handleApiRequest(req, res) {
       if (pathname.startsWith('/api/admin/')) {
         const token = getAuthToken(req);
         const currentUser = await getUserByToken(token);
-        if (!currentUser || currentUser.rol !== 'ADMIN') {
+        if (!currentUser || !['ADMIN', 'ASESOR'].includes(currentUser.rol)) {
+          return sendJson(res, 403, { ok: false, error: 'Acceso exclusivo para el equipo de A2M.' });
+        }
+
+        if (pathname === '/api/admin/ventas/productos' && req.method === 'GET') {
+          return sendJson(res, 200, { ok: true, productos: await getActiveProductsPublic() });
+        }
+        if (pathname === '/api/admin/ventas' && req.method === 'POST') {
+          if (!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type'] || '')) {
+            throw new SalesError(415, 'El formato de la venta debe ser JSON.');
+          }
+          const venta = await createStaffSale(currentUser, await parseJsonBody(req));
+          return sendJson(res, 201, { ok: true, venta });
+        }
+        if (pathname === '/api/admin/ventas' && req.method === 'GET') {
+          const page = Number(parsedUrl.searchParams.get('pagina') || 0);
+          if (!Number.isInteger(page) || page < 0 || page > 10000) {
+            throw new SalesError(400, 'Página de ventas inválida.');
+          }
+          return sendJson(res, 200, { ok: true, ...await listStaffSales(currentUser, page) });
+        }
+
+        if (currentUser.rol !== 'ADMIN') {
           return sendJson(res, 403, {
             ok: false,
             error: 'Acceso restringido. Solo administradores autorizados de A2M.'
           });
+        }
+
+        if (pathname === '/api/admin/asesores' && req.method === 'GET') {
+          return sendJson(res, 200, { ok: true, asesores: await listAdvisors() });
+        }
+        if (pathname === '/api/admin/asesores' && req.method === 'PATCH') {
+          if (!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type'] || '')) {
+            throw new SalesError(415, 'El formato debe ser JSON.');
+          }
+          const { dni, habilitado } = await parseJsonBody(req) ?? {};
+          const asesor = await setAdvisor(dni, habilitado);
+          return sendJson(res, 200, { ok: true, asesor });
         }
 
         // Estadísticas generales
@@ -346,7 +382,7 @@ export async function handleApiRequest(req, res) {
           // Actualizar stock rápido (+ / - / valor exacto)
           if (action === 'stock' && (req.method === 'PATCH' || req.method === 'POST')) {
             const body = await parseJsonBody(req);
-            const updated = await quickUpdateStock(prodId, body.stock);
+            const updated = await quickUpdateStock(prodId, body.stock, body.delta);
             return sendJson(res, 200, { ok: true, message: 'Stock actualizado', producto: updated });
           }
 
@@ -399,6 +435,13 @@ export async function handleApiRequest(req, res) {
       return sendJson(res, 404, { ok: false, error: 'Ruta API no encontrada' });
 
     } catch (apiErr) {
+      if (apiErr instanceof SalesError) {
+        return sendJson(res, apiErr.status, { ok: false, error: apiErr.message });
+      }
+      if (pathname.startsWith('/api/admin/ventas') || pathname === '/api/admin/asesores') {
+        console.error('Error en el panel de ventas:', apiErr.code || apiErr.name);
+        return sendJson(res, 500, { ok: false, error: 'No se pudo completar la operación. Inténtalo de nuevo.' });
+      }
       const statusCode = apiErr.message && (
         apiErr.message.includes('DNI') ||
         apiErr.message.includes('contraseña') ||
@@ -431,7 +474,9 @@ export async function handleAppRequest(req, res) {
   // ==========================================
   const relPath = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
   let filePath = path.resolve(__dirname, relPath);
-  if (!filePath.startsWith(__dirname + path.sep)) {
+  const staticPath = path.relative(__dirname, filePath).split(path.sep).join('/');
+  if (!filePath.startsWith(__dirname + path.sep) ||
+      !/^(?:[^/.][^/]*\.(?:html|css|js)|assets\/[^.][\w./-]*\.(?:svg|png|jpg|jpeg|webp|mp4|woff2|ico|avif|gif|json))$/i.test(staticPath)) {
     res.writeHead(403); res.end('Forbidden'); return;
   }
 

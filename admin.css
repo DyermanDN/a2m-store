@@ -39,6 +39,122 @@ body.modal-open {
   overflow: hidden;
 }
 
+[hidden] {
+  display: none !important;
+}
+
+.staff-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 24px;
+}
+
+.staff-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: clamp(16px, 3vw, 28px);
+}
+
+.staff-card h1, .staff-card h2 {
+  font: 600 28px/1.15 var(--font-serif);
+  margin-bottom: 16px;
+}
+
+.staff-card fieldset {
+  border: 0;
+  min-width: 0;
+  margin: 18px 0;
+}
+
+.staff-card legend {
+  font-weight: 700;
+}
+
+.staff-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 140px) 82px auto;
+  align-items: end;
+  gap: 8px;
+  padding: 12px 0;
+}
+
+.staff-line .field-group, .staff-advisors .field-group {
+  margin: 0;
+}
+
+.staff-availability {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.staff-total, .staff-pagination, #advisor-form, #advisor-list li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: end;
+}
+
+.staff-total, #advisor-list li {
+  justify-content: space-between;
+}
+
+.staff-total {
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+  font-weight: 700;
+}
+
+.staff-feedback {
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+
+.staff-card button:disabled {
+  opacity: .55;
+  cursor: default;
+}
+
+.staff-sale {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.staff-sale p, .staff-sale ul {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.staff-sale ul {
+  padding-inline-start: 16px;
+}
+
+.staff-pagination, #advisor-form, #advisor-list {
+  margin-top: 12px;
+}
+
+.staff-advisors {
+  max-width: 660px;
+}
+
+#advisor-list li {
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+  align-items: center;
+}
+
+@media (max-width: 950px) {
+  .staff-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 640px) {
+  .staff-line { grid-template-columns: minmax(0, 1fr) 75px auto; }
+  .staff-line .field-group:first-child { grid-column: 1 / -1; }
+}
+
 /* Cabecera superior minimalista */
 .admin-header {
   background: var(--surface);

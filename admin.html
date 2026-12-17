@@ -21,18 +21,18 @@
       </div>
 
       <div class="admin-header-right">
-        <span class="admin-user-pill" id="admin-dni-badge">DNI 72772860</span>
+        <span class="admin-user-pill" id="admin-dni-badge">Equipo A2M</span>
         <a href="catalog.html" class="admin-link-store">Ver tienda pública →</a>
-        <button type="button" class="admin-btn-logout" id="btn-admin-logout">Salir</button>
+        <button type="button" class="admin-btn-logout" id="btn-admin-logout" hidden>Salir</button>
       </div>
     </div>
   </header>
 
   <!-- CONTENEDOR PRINCIPAL -->
-  <main class="admin-main">
+  <main class="admin-main" hidden>
 
     <!-- CABECERA DE PÁGINA CON RESUMEN DISCRETO -->
-    <section class="admin-hero">
+    <section class="admin-hero" data-owner hidden>
       <div class="admin-hero-text">
         <h1>Catálogo de perfumes</h1>
         <div class="admin-metrics-inline">
@@ -53,21 +53,22 @@
 
     <!-- BARRA DE NAVEGACIÓN Y BÚSQUEDA -->
     <div class="admin-nav-bar">
-      <div class="admin-tabs" role="tablist">
-        <button type="button" class="nav-tab is-active" data-view="prods" data-cat="all">
+      <div class="admin-tabs">
+        <button type="button" class="nav-tab" data-view="sales">Ventas del equipo</button>
+        <button type="button" class="nav-tab" data-view="advisors" data-owner hidden>Asesores</button>
+        <button type="button" class="nav-tab" data-view="prods" data-cat="all" data-owner hidden>
           Todos <span id="count-all">0</span>
         </button>
-        <button type="button" class="nav-tab" data-view="prods" data-cat="arabe">
+        <button type="button" class="nav-tab" data-view="prods" data-cat="arabe" data-owner hidden>
           Árabes <span id="count-arabe">0</span>
         </button>
-        <button type="button" class="nav-tab" data-view="prods" data-cat="disenador">
+        <button type="button" class="nav-tab" data-view="prods" data-cat="disenador" data-owner hidden>
           Diseñador <span id="count-disenador">0</span>
         </button>
-        <button type="button" class="nav-tab" data-view="prods" data-cat="nicho">
+        <button type="button" class="nav-tab" data-view="prods" data-cat="nicho" data-owner hidden>
           Nicho <span id="count-nicho">0</span>
         </button>
-        <span class="nav-divider"></span>
-        <button type="button" class="nav-tab" data-view="orders" id="tab-btn-orders">
+        <button type="button" class="nav-tab" data-view="orders" id="tab-btn-orders" data-owner hidden>
           Pedidos de clientes <span id="count-orders">0</span>
         </button>
       </div>
@@ -82,10 +83,54 @@
     </div>
 
     <!-- VISTA 1: GRILLA VISUAL DE PERFUMES (LIMPIA Y ESPACIADA) -->
-    <section id="view-prods">
+    <section id="view-prods" hidden>
       <div id="prods-grid" class="perfumes-grid">
         <div class="empty-state">Cargando catálogo...</div>
       </div>
+    </section>
+
+    <section id="view-sales" class="staff-grid" hidden>
+      <form id="staff-sale-form" class="staff-card">
+        <h1>Registrar venta</h1>
+        <div class="field-group">
+          <label for="sale-channel">Canal</label>
+          <select id="sale-channel" class="field-input">
+            <option value="LIVE">Live</option>
+            <option value="PRESENCIAL">Presencial</option>
+            <option value="OTRO">Otro</option>
+          </select>
+        </div>
+        <fieldset id="sale-items" disabled>
+          <legend>Perfumes de la venta</legend>
+          <div id="sale-lines"></div>
+          <button type="button" id="sale-add-line" class="btn-secondary">+ Agregar perfume</button>
+        </fieldset>
+        <div class="staff-total"><span>Total</span><output id="sale-total">S/ 0.00</output></div>
+        <p id="sale-feedback" class="staff-feedback" role="status"></p>
+        <button type="submit" id="sale-submit" class="btn-primary" disabled>Registrar venta</button>
+      </form>
+      <section class="staff-card" aria-labelledby="staff-history-title">
+        <h2 id="staff-history-title">Historial de ventas</h2>
+        <div id="sales-history" aria-live="polite"></div>
+        <div class="staff-pagination">
+          <button type="button" id="sales-prev" class="btn-secondary" hidden>Anterior</button>
+          <button type="button" id="sales-next" class="btn-secondary" hidden>Siguiente</button>
+        </div>
+      </section>
+    </section>
+
+    <section id="view-advisors" class="staff-card staff-advisors" hidden>
+      <h1>Acceso de asesores</h1>
+      <p>El asesor debe tener una cuenta en A2M. Ingresa su DNI para habilitar el acceso a ventas.</p>
+      <form id="advisor-form">
+        <div class="field-group">
+          <label for="advisor-dni">DNI del asesor</label>
+          <input id="advisor-dni" class="field-input" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" required />
+        </div>
+        <button type="submit" class="btn-primary">Habilitar acceso</button>
+      </form>
+      <p id="advisor-feedback" class="staff-feedback" role="status"></p>
+      <ul id="advisor-list"></ul>
     </section>
 
     <!-- VISTA 2: PEDIDOS DE CLIENTES -->
@@ -186,6 +231,7 @@
     </div>
   </div>
 
+  <script src="admin-sales.js"></script>
   <script src="admin.js"></script>
 </body>
 </html>

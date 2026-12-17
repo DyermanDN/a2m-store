@@ -264,7 +264,7 @@
   if (userBtn) {
     userBtn.addEventListener('click', (e) => {
       e.preventDefault();
-      if (currentUser && currentUser.rol === 'ADMIN') {
+      if (currentUser && ['ADMIN', 'ASESOR'].includes(currentUser.rol)) {
         window.location.href = 'admin.html';
         return;
       }
@@ -323,7 +323,7 @@
         const data = await res.json();
 
         if (res.ok && data.ok) {
-          if (data.user && data.user.rol === 'ADMIN') {
+          if (data.user && ['ADMIN', 'ASESOR'].includes(data.user.rol)) {
             window.location.href = 'admin.html';
             return;
           }

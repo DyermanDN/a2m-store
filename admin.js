@@ -18,6 +18,7 @@
   let orders = [];
   let activeCategory = 'all';
   let pendingDeleteId = null;
+  let originalStock = null;
 
   // Elementos del DOM
   const statProds = document.getElementById('stat-prods');
@@ -84,12 +85,12 @@
     try {
       const res = await fetch('/api/auth/me');
       const data = await res.json();
-      if (!res.ok || !data.ok || !data.user || data.user.rol !== 'ADMIN') {
+      if (!res.ok || !data.ok || !['ADMIN', 'ASESOR'].includes(data.user?.rol)) {
         renderAdminLoginOverlay();
         return false;
       }
       adminDniBadge.textContent = `DNI ${data.user.dni}`;
-      return true;
+      return data.user;
     } catch {
       renderAdminLoginOverlay();
       return false;
@@ -99,20 +100,21 @@
   function renderAdminLoginOverlay() {
     const main = document.querySelector('.admin-main');
     if (!main) return;
+    main.hidden = false;
 
     main.innerHTML = `
       <div style="max-width: 400px; margin: 64px auto; background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 36px 32px;">
-        <h2 style="font-family: var(--font-serif); font-size: 28px; font-weight: 500; margin-bottom: 6px;">Acceso de administrador</h2>
-        <p style="color: var(--muted); font-size: 13.5px; margin-bottom: 22px;">Ingresa con tu DNI para gestionar el catálogo y los pedidos.</p>
+        <h2 style="font-family: var(--font-serif); font-size: 28px; font-weight: 500; margin-bottom: 6px;">Acceso del equipo</h2>
+        <p style="color: var(--muted); font-size: 13.5px; margin-bottom: 22px;">Ingresa con tu DNI y contraseña de A2M.</p>
 
         <form id="form-admin-direct-login" style="display: flex; flex-direction: column; gap: 14px;">
           <div class="field-group">
             <label for="admin-login-dni">DNI</label>
-            <input type="text" id="admin-login-dni" class="field-input" placeholder="72772860" maxlength="8" required />
+            <input type="text" id="admin-login-dni" class="field-input" inputmode="numeric" autocomplete="username" maxlength="8" required />
           </div>
           <div class="field-group">
             <label for="admin-login-pass">Contraseña</label>
-            <input type="password" id="admin-login-pass" class="field-input" placeholder="••••••••" required />
+            <input type="password" id="admin-login-pass" class="field-input" autocomplete="current-password" required />
           </div>
           <div id="admin-login-error" style="color: var(--red); font-size: 13px;" hidden></div>
           <button type="submit" class="btn-primary" style="width: 100%; margin-top: 4px;">Entrar</button>
@@ -140,7 +142,7 @@
           })
         });
         const data = await res.json();
-        if (res.ok && data.ok && data.user.rol === 'ADMIN') {
+        if (res.ok && data.ok && ['ADMIN', 'ASESOR'].includes(data.user?.rol)) {
           window.location.reload();
         } else {
           errBox.textContent = data.error || 'Credenciales no válidas.';
@@ -273,11 +275,10 @@
     // Subir / bajar stock rápido
     if (btn.classList.contains('btn-stock-step')) {
       const delta = parseInt(btn.dataset.delta, 10);
-      const newStock = Math.max(0, (parseInt(prod.stock, 10) || 0) + delta);
       const res = await fetch(`/api/admin/productos/${encodeURIComponent(id)}/stock`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ stock: newStock })
+        body: JSON.stringify({ delta })
       });
       const data = await res.json();
       if (res.ok && data.ok) {
@@ -380,6 +381,7 @@
   }
 
   function openEditModal(prod) {
+    originalStock = Number(prod.stock);
     modalTitle.textContent = 'Editar perfume';
     fId.value = prod.id;
     fNombre.value = prod.nombre || '';
@@ -431,6 +433,7 @@
     };
 
     const url = editId ? `/api/admin/productos/${encodeURIComponent(editId)}` : '/api/admin/productos';
+    if (editId && payload.stock === originalStock) delete payload.stock;
     const method = editId ? 'PUT' : 'POST';
 
     const res = await fetch(url, {
@@ -556,7 +559,15 @@
     document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('is-active'));
     tab.classList.add('is-active');
 
-    if (tab.dataset.view === 'orders') {
+    const internal = tab.dataset.view === 'sales' || tab.dataset.view === 'advisors';
+    document.getElementById('view-sales').hidden = tab.dataset.view !== 'sales';
+    document.getElementById('view-advisors').hidden = tab.dataset.view !== 'advisors';
+    if (internal) {
+      viewProds.hidden = true;
+      viewOrders.hidden = true;
+      searchBoxWrap.hidden = true;
+      document.dispatchEvent(new CustomEvent('a2m:staff-view', { detail: tab.dataset.view }));
+    } else if (tab.dataset.view === 'orders') {
       viewProds.hidden = true;
       viewOrders.hidden = false;
       searchBoxWrap.hidden = true;
@@ -578,10 +589,19 @@
   });
 
   async function init() {
-    const ok = await checkAdminSession();
-    if (!ok) return;
-    await Promise.all([loadStats(), loadProducts(), loadOrders()]);
+    const user = await checkAdminSession();
+    if (!user) return;
+    const isOwner = user.rol === 'ADMIN';
+    document.querySelector('.admin-main').hidden = false;
+    btnLogout.hidden = false;
+    document.querySelectorAll('[data-owner]').forEach(element => { element.hidden = !isOwner; });
+    document.querySelector('[data-view="sales"]').click();
+    if (isOwner) await Promise.all([loadStats(), loadProducts(), loadOrders()]);
   }
+
+  document.addEventListener('a2m:sale-created', () => {
+    if (!btnCreateProd.closest('[data-owner]').hidden) Promise.all([loadProducts(), loadStats()]);
+  });
 
   init();
 })();

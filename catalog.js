@@ -1040,11 +1040,17 @@
     ].join(' ')));
   }
 
+  let loadingProducts = false;
+  let lastCatalogSnapshot = null;
   async function syncProductsFromPostgreSQL() {
+    if (loadingProducts) return;
+    loadingProducts = true;
     try {
-      const res = await fetch('/api/productos');
+      const res = await fetch('/api/productos', { cache: 'no-store' });
       const data = await res.json();
-      if (res.ok && data.ok && Array.isArray(data.productos) && data.productos.length) {
+      if (res.ok && data.ok && Array.isArray(data.productos)) {
+        const snapshot = JSON.stringify(data.productos);
+        if (snapshot === lastCatalogSnapshot) return;
         const pgIds = new Set(data.productos.map(p => p.id));
 
         // Quitar del catálogo público los perfumes eliminados desde el Admin
@@ -1115,12 +1121,21 @@
 
         readURL();
         render();
+        lastCatalogSnapshot = snapshot;
       }
     } catch {
       // Silencioso: usa catálogo base si la API tarda
+    } finally {
+      loadingProducts = false;
     }
   }
   syncProductsFromPostgreSQL();
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) syncProductsFromPostgreSQL();
+  });
+  window.setInterval(() => {
+    if (!document.hidden) syncProductsFromPostgreSQL();
+  }, 30000);
 
   window.A2M_CATALOG = {
     addToBag,

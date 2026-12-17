@@ -6,6 +6,7 @@
   "main": "server.mjs",
   "scripts": {
     "start": "node server.mjs",
+    "db:sales": "node tools/setup-sales.mjs",
     "db:setup": "node -e \"import('./db-postgres.mjs').then(m => m.initDatabase()).then(() => console.log('Database initialized successfully!')).catch(console.error)\""
   },
   "dependencies": {

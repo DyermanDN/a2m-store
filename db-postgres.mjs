@@ -405,13 +405,22 @@ export async function createOrder({ userId, items, costoEnvio = 0, metodoPago = 
     const verifiedItems = [];
     let subtotal = 0;
 
-    for (const it of items) {
+    const quantities = new Map();
+    const orderedItems = [...items].sort((a, b) => {
+      const left = String(a.id || a.slug || 'fragancia').trim();
+      const right = String(b.id || b.slug || 'fragancia').trim();
+      return Buffer.compare(Buffer.from(left), Buffer.from(right));
+    });
+    for (const it of orderedItems) {
       const slug = String(it.id || it.slug || 'fragancia').trim();
-      const qty = Math.max(1, parseInt(it.qty || it.cantidad || 1, 10));
+      const qty = Number(it.qty ?? it.cantidad ?? 1);
+      if (!Number.isInteger(qty) || qty < 1 || qty > 999) throw new Error('Stock: cantidad inválida.');
+      const combined = (quantities.get(slug) ?? 0) + qty;
+      quantities.set(slug, combined);
       const requestedMl = parseInt(it.ml || 0, 10);
 
       const prodRes = await client.query(
-        'SELECT id, nombre, precio_soles, sizes, stock, agotado, imagen_url FROM productos WHERE id = $1 FOR UPDATE',
+        'SELECT id, nombre, precio_soles, sizes, stock, agotado, imagen_url FROM productos WHERE id = $1 AND activo FOR UPDATE',
         [slug]
       );
 
@@ -419,9 +428,10 @@ export async function createOrder({ userId, items, costoEnvio = 0, metodoPago = 
       let prodName = it.name || it.nombre || 'Fragancia A2M';
       let prodImg = it.image || it.imagen || '';
 
+      if (!prodRes.rowCount) throw new Error('Stock: una fragancia ya no está disponible.');
       if (prodRes.rows.length > 0) {
         const dbProd = prodRes.rows[0];
-        if (dbProd.agotado || dbProd.stock < qty) {
+        if (dbProd.agotado || dbProd.stock < combined) {
           throw new Error(
             dbProd.stock <= 0
               ? `La fragancia "${dbProd.nombre}" se encuentra agotada.`
@@ -734,18 +744,21 @@ export async function updateProduct(id, fields) {
   return res.rows[0];
 }
 
-export async function quickUpdateStock(id, newStock) {
-  const stock = Math.max(0, parseInt(newStock, 10));
-  const isAgotado = (stock === 0);
-
+export async function quickUpdateStock(id, newStock, delta) {
+  const relative = delta !== undefined;
+  const amount = Number(relative ? delta : newStock);
+  if (!Number.isInteger(amount) || (relative ? ![-1, 1].includes(amount) : amount < 0 || amount > 2147483647)) {
+    throw new Error('Stock: cantidad inválida.');
+  }
+  const nextStock = relative ? 'GREATEST(0, stock + $1)' : '$1::integer';
   const res = await pool.query(`
     UPDATE productos
-    SET stock = $1,
-        agotado = $2,
+    SET stock = ${nextStock},
+        agotado = (${nextStock} = 0),
         updated_at = NOW()
-    WHERE id = $3
+    WHERE id = $2
     RETURNING *
-  `, [stock, isAgotado, id]);
+  `, [amount, id]);
 
   if (res.rows.length === 0) throw new Error('Producto no encontrado.');
   return res.rows[0];
@@ -865,27 +878,31 @@ export async function updateOrderStatus(orderId, nuevoEstado) {
     }
 
     const prevEstado = curRes.rows[0].estado;
+    if ((prevEstado === 'CANCELADO') !== (nuevoEstado === 'CANCELADO')) {
+      const { rows: products } = await client.query(`
+        SELECT p.id, p.nombre, p.stock, p.agotado, p.activo, items.cantidad
+        FROM productos p
+        JOIN (
+          SELECT perfume_slug, SUM(cantidad)::integer AS cantidad
+          FROM items_pedido WHERE pedido_id = $1 GROUP BY perfume_slug
+        ) items ON items.perfume_slug = p.id
+        ORDER BY p.id COLLATE "C" FOR UPDATE OF p
+      `, [orderId]);
 
-    // Si el pedido pasa a CANCELADO desde otro estado, reponer el stock automáticamente
-    if (prevEstado !== 'CANCELADO' && nuevoEstado === 'CANCELADO') {
-      await client.query(`
-        UPDATE productos p
-        SET stock = p.stock + i.cantidad,
-            agotado = CASE WHEN (p.stock + i.cantidad) > 0 THEN false ELSE p.agotado END,
-            updated_at = NOW()
-        FROM items_pedido i
-        WHERE i.pedido_id = $1 AND p.id = i.perfume_slug
-      `, [orderId]);
-    } else if (prevEstado === 'CANCELADO' && nuevoEstado !== 'CANCELADO') {
-      // Si se reactiva un pedido cancelado, volver a descontar el stock
-      await client.query(`
-        UPDATE productos p
-        SET stock = GREATEST(0, p.stock - i.cantidad),
-            agotado = CASE WHEN GREATEST(0, p.stock - i.cantidad) = 0 THEN true ELSE p.agotado END,
-            updated_at = NOW()
-        FROM items_pedido i
-        WHERE i.pedido_id = $1 AND p.id = i.perfume_slug
-      `, [orderId]);
+      if (prevEstado === 'CANCELADO') {
+        const { rows: [count] } = await client.query(`
+          SELECT COUNT(DISTINCT perfume_slug)::integer AS total FROM items_pedido WHERE pedido_id = $1
+        `, [orderId]);
+        if (count.total !== products.length) throw new Error('Stock: un producto del pedido ya no existe.');
+      }
+      for (const product of products) {
+        if (prevEstado === 'CANCELADO' && (!product.activo || product.agotado || product.stock < product.cantidad)) {
+          throw new Error(`Stock insuficiente para reactivar el pedido: ${product.nombre}.`);
+        }
+        const stock = product.stock + (nuevoEstado === 'CANCELADO' ? product.cantidad : -product.cantidad);
+        await client.query('UPDATE productos SET stock = $1, agotado = ($1 = 0), updated_at = NOW() WHERE id = $2',
+          [stock, product.id]);
+      }
     }
 
     const res = await client.query(`
