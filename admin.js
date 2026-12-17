@@ -17,6 +17,7 @@
   let products = [];
   let orders = [];
   let activeCategory = 'all';
+  let canManageStore = false;
   let pendingDeleteId = null;
   let originalStock = null;
 
@@ -32,13 +33,10 @@
   const countArabe = document.getElementById('count-arabe');
   const countDisenador = document.getElementById('count-disenador');
   const countNicho = document.getElementById('count-nicho');
-  const countOrders = document.getElementById('count-orders');
 
   const viewProds = document.getElementById('view-prods');
-  const viewOrders = document.getElementById('view-orders');
   const prodsGrid = document.getElementById('prods-grid');
   const ordersList = document.getElementById('orders-list');
-  const searchBoxWrap = document.getElementById('search-box-wrap');
   const inputSearch = document.getElementById('input-search');
 
   // Modal
@@ -166,7 +164,6 @@
         statStock.textContent = s.totalStock;
         statOos.textContent = s.totalAgotados;
         statOrders.textContent = s.totalPedidos;
-        if (countOrders) countOrders.textContent = s.totalPedidos;
         statSales.textContent = `S/ ${s.totalVentas.toLocaleString('es-PE', { minimumFractionDigits: 2 })}`;
       }
     } catch {}
@@ -459,7 +456,6 @@
       const data = await res.json();
       if (res.ok && data.ok) {
         orders = data.pedidos || [];
-        if (countOrders) countOrders.textContent = orders.length;
         renderOrders();
       }
     } catch {
@@ -551,34 +547,36 @@
     }
   });
 
-  // 6. Navegación por pestañas
-  document.querySelector('.admin-tabs').addEventListener('click', (e) => {
-    const tab = e.target.closest('.nav-tab');
-    if (!tab) return;
+  const sectionsNav = document.querySelector('.admin-nav-bar');
+  const sectionButtons = [...sectionsNav.querySelectorAll('[data-view]')];
+  sectionsNav.addEventListener('click', event => {
+    const button = event.target.closest('[data-view]');
+    if (!button || button.hidden) return;
 
-    document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('is-active'));
-    tab.classList.add('is-active');
-
-    const internal = tab.dataset.view === 'sales' || tab.dataset.view === 'advisors';
-    document.getElementById('view-sales').hidden = tab.dataset.view !== 'sales';
-    document.getElementById('view-advisors').hidden = tab.dataset.view !== 'advisors';
-    if (internal) {
-      viewProds.hidden = true;
-      viewOrders.hidden = true;
-      searchBoxWrap.hidden = true;
-      document.dispatchEvent(new CustomEvent('a2m:staff-view', { detail: tab.dataset.view }));
-    } else if (tab.dataset.view === 'orders') {
-      viewProds.hidden = true;
-      viewOrders.hidden = false;
-      searchBoxWrap.hidden = true;
-      loadOrders();
-    } else {
-      viewProds.hidden = false;
-      viewOrders.hidden = true;
-      searchBoxWrap.hidden = false;
-      activeCategory = tab.dataset.cat || 'all';
-      renderProducts();
+    for (const item of sectionButtons) {
+      const selected = item === button;
+      item.classList.toggle('is-active', selected);
+      if (selected) item.setAttribute('aria-current', 'true');
+      else item.removeAttribute('aria-current');
+      document.getElementById(item.getAttribute('aria-controls')).hidden = !selected;
     }
+
+    const view = button.dataset.view;
+    if (view === 'orders') Promise.all([loadOrders(), loadStats()]);
+    else if (view === 'prods') Promise.all([loadProducts(), loadStats()]);
+    else document.dispatchEvent(new CustomEvent('a2m:staff-view', { detail: view }));
+  });
+
+  const catalogFilters = document.querySelector('.admin-filters');
+  catalogFilters.addEventListener('click', event => {
+    const button = event.target.closest('[data-cat]');
+    if (!button) return;
+    activeCategory = button.dataset.cat;
+    for (const filter of catalogFilters.querySelectorAll('[data-cat]')) {
+      filter.classList.toggle('is-active', filter === button);
+      filter.setAttribute('aria-pressed', String(filter === button));
+    }
+    renderProducts();
   });
 
   inputSearch.addEventListener('input', renderProducts);
@@ -591,16 +589,15 @@
   async function init() {
     const user = await checkAdminSession();
     if (!user) return;
-    const isOwner = user.rol === 'ADMIN';
+    canManageStore = user.rol === 'ADMIN';
     document.querySelector('.admin-main').hidden = false;
     btnLogout.hidden = false;
-    document.querySelectorAll('[data-owner]').forEach(element => { element.hidden = !isOwner; });
+    document.querySelectorAll('[data-owner]').forEach(element => { element.hidden = !canManageStore; });
     document.querySelector('[data-view="sales"]').click();
-    if (isOwner) await Promise.all([loadStats(), loadProducts(), loadOrders()]);
   }
 
   document.addEventListener('a2m:sale-created', () => {
-    if (!btnCreateProd.closest('[data-owner]').hidden) Promise.all([loadProducts(), loadStats()]);
+    if (canManageStore && !viewProds.hidden) Promise.all([loadProducts(), loadStats()]);
   });
 
   init();
