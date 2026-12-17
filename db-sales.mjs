@@ -136,7 +136,7 @@ export async function listStaffSales(user, page) {
 
 export async function listReportableStaffSales(from, to) {
   const { rows } = await pool.query(`
-    SELECT id, vendedor, canal, total_soles, items, created_at
+    SELECT id, vendedor_id, vendedor, canal, total_soles, items, created_at
     FROM ventas_internas
     WHERE anulada_at IS NULL
       AND created_at >= ($1::date::timestamp AT TIME ZONE 'America/Lima')
