@@ -10,6 +10,7 @@
     "db:setup": "node -e \"import('./db-postgres.mjs').then(m => m.initDatabase()).then(() => console.log('Database initialized successfully!')).catch(console.error)\""
   },
   "dependencies": {
+    "exceljs": "4.4.0",
     "pg": "^8.13.1"
   }
 }

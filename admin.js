@@ -45,6 +45,7 @@
   const modalTitle = document.getElementById('modal-prod-title');
   const formProd = document.getElementById('form-product');
   const btnCreateProd = document.getElementById('btn-create-prod');
+  const btnExportInventory = document.getElementById('btn-export-inventory');
   const btnCloseModal = document.getElementById('btn-close-modal');
   const btnCancelModal = document.getElementById('btn-cancel-modal');
   const btnLogout = document.getElementById('btn-admin-logout');
@@ -404,6 +405,30 @@
   }
 
   btnCreateProd.addEventListener('click', openCreateModal);
+  btnExportInventory.addEventListener('click', async () => {
+    btnExportInventory.disabled = true;
+    btnExportInventory.textContent = 'Preparando Excel…';
+    try {
+      const response = await fetch('/api/admin/inventario.xlsx');
+      if (!response.ok || !response.headers.get('Content-Type')?.includes('spreadsheetml.sheet')) {
+        showToast(response.status === 403 ? 'Acceso exclusivo para el administrador.' : 'No se pudo descargar el inventario.');
+        return;
+      }
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = response.headers.get('Content-Disposition')?.match(/filename="([^"]+)"/)?.[1] || 'inventario-a2m.xlsx';
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+    } catch {
+      showToast('No se pudo conectar para descargar el inventario.');
+    } finally {
+      btnExportInventory.disabled = false;
+      btnExportInventory.textContent = 'Descargar Excel';
+    }
+  });
   btnCloseModal.addEventListener('click', closeModal);
   btnCancelModal.addEventListener('click', closeModal);
   modalScrim.addEventListener('click', (e) => {

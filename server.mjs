@@ -368,6 +368,21 @@ export async function handleApiRequest(req, res) {
           return sendJson(res, 200, { ok: true, stats });
         }
 
+        // Exportar una copia del inventario actual
+        if (pathname === '/api/admin/inventario.xlsx' && req.method === 'GET') {
+          const { buildInventoryReport } = await import('./inventory-report.mjs');
+          const now = new Date();
+          const report = Buffer.from(await buildInventoryReport(await getAllProductsAdmin(), now));
+          const day = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Lima' }).format(now);
+          res.writeHead(200, {
+            'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition': `attachment; filename="inventario-a2m-${day}.xlsx"`,
+            'Content-Length': report.length,
+            'Cache-Control': 'private, no-store'
+          });
+          return res.end(report);
+        }
+
         // Listar todos los productos
         if (pathname === '/api/admin/productos' && req.method === 'GET') {
           const productos = await getAllProductsAdmin();
