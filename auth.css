@@ -52,7 +52,19 @@
 }
 
 .account-welcome {
-  margin-bottom: 14px;
+  margin-bottom: 16px;
+  padding: 20px;
+  border-radius: 12px;
+  background: #29231e;
+  color: #fff7ec;
+}
+
+.account-welcome-brand {
+  display: block;
+  margin-bottom: 8px;
+  color: #e0c7ab;
+  font-size: 10px;
+  letter-spacing: .15em;
 }
 
 .account-welcome h3 {
@@ -81,10 +93,63 @@
 
 @media (prefers-reduced-motion: no-preference) {
   #profile-view.is-session-entry .account-welcome,
-  #profile-view.is-session-entry .profile-badge-card {
+  #profile-view.is-session-entry .account-sections {
     animation: account-enter 260ms ease-out both;
   }
 }
+
+.account-sections {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 9px;
+  background: #f0ece6;
+  margin-bottom: 18px;
+}
+
+.account-sections button {
+  min-height: 44px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #403731;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.account-sections button[aria-pressed="true"] {
+  background: #fff;
+  box-shadow: 0 1px 4px #291f1722;
+}
+
+.profile-order-filter {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  font-size: 13px;
+}
+
+.profile-order-filter .form-input { width: auto; min-height: 44px; }
+.profile-order-date { color: var(--muted); font-size: 12px; }
+#account-orders .profile-order-items-summary { list-style: none; }
+#account-orders .order-status-badge.is-cancelled { color: #544b43; background: #efebe7; border-color: #d9d1ca; }
+.account-order-actions { display: flex; gap: 6px 12px; flex-wrap: wrap; justify-content: flex-end; }
+#account-orders .profile-order-foot { flex-wrap: wrap; gap: 4px 12px; }
+.profile-order-cancel-btn, #account-orders .profile-order-pay-btn {
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.profile-order-cancel-btn { color: #862e28; }
+.profile-order-cancel-btn:hover { text-decoration: underline; }
+.profile-order-cancel-btn:disabled { opacity: .6; cursor: default; }
 
 @keyframes account-enter {
   from { opacity: 0; transform: translateY(8px); }

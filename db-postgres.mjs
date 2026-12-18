@@ -530,8 +530,8 @@ export async function processOrderPayment({ userId, pedidoId, canal = 'NIUBIZ_TA
     }
 
     const pedido = pedRes.rows[0];
-    if (pedido.estado === 'PAGADO') {
-      throw new Error('Este pedido ya fue pagado anteriormente.');
+    if (!['PENDIENTE', 'PENDIENTE_PAGO'].includes(pedido.estado)) {
+      throw Object.assign(new Error('Este pedido ya no está pendiente de pago.'), { status: 409 });
     }
 
     const canalClean = String(canal).toUpperCase().includes('YAPE') ? 'YAPE' : 'NIUBIZ_TARJETA';
@@ -875,17 +875,33 @@ export async function getAllOrdersAdmin() {
   return res.rows;
 }
 
-export async function updateOrderStatus(orderId, nuevoEstado) {
+export async function updateOrderStatus(orderId, nuevoEstado, customerId = null) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
 
-    const curRes = await client.query('SELECT * FROM pedidos WHERE id = $1 FOR UPDATE', [orderId]);
+    const curRes = await client.query(
+      'SELECT * FROM pedidos WHERE id = $1 AND ($2::integer IS NULL OR usuario_id = $2) FOR UPDATE',
+      [orderId, customerId]
+    );
     if (curRes.rows.length === 0) {
-      throw new Error('Pedido no encontrado.');
+      throw Object.assign(new Error('Pedido no encontrado.'), { status: 404 });
     }
 
     const prevEstado = curRes.rows[0].estado;
+    if (customerId !== null) {
+      if (prevEstado === 'CANCELADO') {
+        await client.query('COMMIT');
+        return curRes.rows[0];
+      }
+      const payment = await client.query(
+        "SELECT 1 FROM pagos_niubiz WHERE pedido_id = $1 AND estado_transaccion = 'AUTHORIZED' LIMIT 1",
+        [orderId]
+      );
+      if (!['PENDIENTE', 'PENDIENTE_PAGO'].includes(prevEstado) || payment.rowCount) {
+        throw Object.assign(new Error('Solo puedes cancelar pedidos pendientes de pago.'), { status: 409 });
+      }
+    }
     if ((prevEstado === 'CANCELADO') !== (nuevoEstado === 'CANCELADO')) {
       const { rows: products } = await client.query(`
         SELECT p.id, p.nombre, p.stock, p.agotado, p.activo, items.cantidad

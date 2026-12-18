@@ -35,6 +35,10 @@
   // Profile Inputs
   const profileDniDisplay = document.getElementById('profile-dni-display');
   const profileWelcome = document.getElementById('profile-welcome');
+  const profileName = document.getElementById('prof-nombre');
+  const orderFilter = document.getElementById('account-order-filter');
+  const orderFeedback = document.getElementById('account-order-feedback');
+  const accountSections = [...profileView.querySelectorAll('[data-account-section]')];
   const sessionMessage = document.getElementById('profile-session-message');
   const inputProfCiudad = document.getElementById('prof-ciudad');
   const inputProfDistrito = document.getElementById('prof-distrito');
@@ -53,6 +57,7 @@
   let currentUser = null;
   let sessionRevision = 0;
   let userOrdersCache = [];
+  let orderListRevision = 0;
   let activeOrderForPayment = null;
   let selectedPayMethod = 'NIUBIZ_TARJETA';
 
@@ -102,6 +107,7 @@
 
     if (customNotice) {
       if (currentUser) {
+        showAccountSection('delivery');
         setFeedback(profileFeedback, customNotice, 'error');
       } else {
         setFeedback(loginFeedback, customNotice, 'error');
@@ -157,6 +163,23 @@
     }
   }
 
+  function showAccountSection(section) {
+    for (const button of accountSections) {
+      const active = button.dataset.accountSection === section;
+      button.setAttribute('aria-pressed', String(active));
+      document.getElementById(button.getAttribute('aria-controls')).hidden = !active;
+    }
+  }
+  for (const button of accountSections) {
+    button.addEventListener('click', () => showAccountSection(button.dataset.accountSection));
+  }
+
+  function setAccountGreeting(user) {
+    const firstName = String(user.nombres || '').trim().split(/\s+/)[0];
+    profileWelcome.textContent = firstName ? `Hola, ${firstName}` : 'Qué bueno tenerte aquí';
+    profileName.value = user.nombres || '';
+  }
+
   function renderUserState(user, confirmation = '') {
     sessionRevision += 1;
     currentUser = user;
@@ -175,15 +198,18 @@
       if (userActiveDot) userActiveDot.hidden = false;
       if (authView) authView.hidden = true;
       if (profileView) profileView.hidden = false;
-      const firstName = String(user.nombres || '').trim().split(/\s+/)[0];
-      profileWelcome.textContent = firstName ? `Hola, ${firstName}` : 'Tu cuenta A2M';
+      setAccountGreeting(user);
+      if (confirmation) {
+        orderFilter.value = 'active';
+        showAccountSection('orders');
+      }
       if (confirmation && accountDrawer.classList.contains('is-open')) {
         profileView.scrollTop = 0;
         profileWelcome.focus({ preventScroll: true });
       }
 
       if (profileDniDisplay) {
-        profileDniDisplay.textContent = `DNI ${user.dni}`;
+        profileDniDisplay.textContent = `DNI ••••${String(user.dni).slice(-4)}`;
       }
       if (inputProfCiudad) inputProfCiudad.value = user.ciudad || '';
       if (inputProfDistrito) inputProfDistrito.value = user.distrito || '';
@@ -193,6 +219,10 @@
       setFeedback(profileFeedback, null);
       loadUserOrders();
     } else {
+      orderListRevision += 1;
+      userOrdersCache = [];
+      renderCustomerOrders();
+      setFeedback(orderFeedback, null);
       if (userActiveDot) userActiveDot.hidden = true;
       if (authView) authView.hidden = false;
       if (profileView) profileView.hidden = true;
@@ -216,54 +246,96 @@
     return map[estado] || estado;
   }
 
+
+  const escapeOrder = value => String(value ?? '').replace(/[&<>"']/g, c =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const pendingOrder = order => ['PENDIENTE', 'PENDIENTE_PAGO'].includes(order.estado);
+  const customerOrders = document.getElementById('profile-orders-list');
+
   async function loadUserOrders() {
-    const listEl = document.getElementById('profile-orders-list');
-    if (!listEl) return;
+    const revision = ++orderListRevision;
     try {
       const res = await fetch('/api/pedidos/mis-pedidos');
       const data = await res.json();
-      if (res.ok && data.ok && Array.isArray(data.pedidos) && data.pedidos.length) {
-        userOrdersCache = data.pedidos;
-        listEl.innerHTML = data.pedidos.map(p => {
-          const items = p.items || [];
-          const itemsSummary = items.map(i => `${i.cantidad}× ${i.nombre_producto}`).join(', ');
-          const dateStr = new Date(p.created_at).toLocaleDateString('es-PE', { day: '2-digit', month: 'short' });
-          const isPaid = p.estado === 'PAGADO' || p.estado === 'ENVIADO' || p.estado === 'EN_CAMINO' || p.estado === 'ENTREGADO';
-          const isPending = p.estado === 'PENDIENTE' || p.estado === 'PENDIENTE_PAGO';
-          return `
-            <div class="profile-order-card">
-              <div class="profile-order-header">
-                <span class="profile-order-num">${p.numero_pedido}</span>
-                <span class="order-status-badge${isPaid ? ' is-paid' : ''}">${formatStatusLabel(p.estado)}</span>
-              </div>
-              <div class="profile-order-items-summary">${itemsSummary || 'Fragancias'} · ${dateStr}</div>
-              <div class="profile-order-foot">
-                <span class="profile-order-total">S/ ${Number(p.total_soles).toFixed(2)}</span>
-                ${isPending
-                  ? `<button type="button" class="profile-order-pay-btn" data-pay-order-id="${p.id}">Completar pago →</button>`
-                  : `<span style="font-size:12px; color:var(--muted);">${p.metodo_pago === 'YAPE' ? 'Pagado con Yape' : (p.metodo_pago === 'NIUBIZ_TARJETA' ? 'Pagado con Tarjeta' : '')}</span>`
-                }
-              </div>
-            </div>
-          `;
-        }).join('');
-
-        listEl.querySelectorAll('[data-pay-order-id]').forEach(btn => {
-          btn.addEventListener('click', () => {
-            const ord = userOrdersCache.find(o => String(o.id) === String(btn.dataset.payOrderId));
-            if (ord) {
-              closeAccountDrawer();
-              openOrderModal(ord);
-            }
-          });
-        });
-      } else {
-        listEl.innerHTML = '<p class="profile-hint">Aún no registras compras con tu cuenta.</p>';
-      }
+      if (revision !== orderListRevision) return;
+      if (!res.ok || !data.ok || !Array.isArray(data.pedidos)) throw new Error();
+      userOrdersCache = data.pedidos;
+      renderCustomerOrders();
     } catch {
-      listEl.innerHTML = '<p class="profile-hint">No se pudo cargar el historial de compras.</p>';
+      if (revision !== orderListRevision) return;
+      userOrdersCache = [];
+      customerOrders.textContent = 'No se pudo cargar el historial. Vuelve a abrir tu cuenta para reintentar.';
     }
   }
+
+  function renderCustomerOrders() {
+    const filtered = userOrdersCache.filter(order => {
+      if (orderFilter.value === 'all') return true;
+      if (orderFilter.value === 'cancelled') return order.estado === 'CANCELADO';
+      if (orderFilter.value === 'pending') return pendingOrder(order);
+      return order.estado !== 'CANCELADO';
+    });
+    customerOrders.innerHTML = filtered.map(order => {
+      const date = new Date(order.created_at).toLocaleDateString('es-PE', {
+        day: '2-digit', month: 'short', year: 'numeric', timeZone: 'America/Lima'
+      });
+      const paid = ['PAGADO', 'ENVIADO', 'EN_CAMINO', 'ENTREGADO'].includes(order.estado);
+      const statusClass = paid ? ' is-paid' : order.estado === 'CANCELADO' ? ' is-cancelled' : '';
+      const items = (order.items || []).map(item =>
+        `<li>${escapeOrder(item.cantidad)} × ${escapeOrder(item.nombre_producto)}</li>`).join('');
+      return `
+        <article class="profile-order-card">
+          <div class="profile-order-header">
+            <span class="profile-order-num">${escapeOrder(order.numero_pedido)}</span>
+            <span class="order-status-badge${statusClass}">${escapeOrder(formatStatusLabel(order.estado))}</span>
+          </div>
+          <p class="profile-order-date">${date}${order.es_mayorista ? ' · Por mayor' : ''}</p>
+          <ul class="profile-order-items-summary">${items || '<li>Fragancias</li>'}</ul>
+          <div class="profile-order-foot">
+            <span class="profile-order-total">S/ ${Number(order.total_soles).toFixed(2)}</span>
+            ${pendingOrder(order) ? `<div class="account-order-actions">
+              <button type="button" class="profile-order-cancel-btn" data-cancel-order-id="${escapeOrder(order.id)}">Cancelar pedido</button>
+              <button type="button" class="profile-order-pay-btn" data-pay-order-id="${escapeOrder(order.id)}">Completar pago</button>
+            </div>` : ''}
+          </div>
+        </article>`;
+    }).join('') || '<p class="profile-hint">No hay pedidos para mostrar.</p>';
+  }
+
+  orderFilter.addEventListener('change', renderCustomerOrders);
+  customerOrders.addEventListener('click', async event => {
+    const button = event.target.closest('[data-pay-order-id], [data-cancel-order-id]');
+    if (!button || button.disabled) return;
+    const id = button.dataset.payOrderId || button.dataset.cancelOrderId;
+    const order = userOrdersCache.find(item => String(item.id) === id);
+    if (!order || !pendingOrder(order)) return;
+    if (button.dataset.payOrderId) {
+      closeAccountDrawer();
+      openOrderModal(order);
+      return;
+    }
+    if (!window.confirm(`¿Cancelar el pedido ${order.numero_pedido}? Los perfumes volverán a estar disponibles.`)) return;
+    button.disabled = true;
+    setFeedback(orderFeedback, null);
+    try {
+      const res = await fetch(`/api/pedidos/${encodeURIComponent(id)}/cancelar`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}'
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) throw new Error(data.error || 'No se pudo cancelar el pedido.');
+      order.estado = 'CANCELADO';
+      renderCustomerOrders();
+      setFeedback(orderFeedback, 'Pedido cancelado. Puedes consultarlo en Cancelados.', 'success');
+      window.A2M_CATALOG?.refreshProducts();
+      await loadUserOrders();
+    } catch (error) {
+      setFeedback(orderFeedback, error.message || 'No se pudo cancelar el pedido.');
+      await loadUserOrders();
+    } finally {
+      button.disabled = false;
+    }
+  });
+
 
   async function checkSession() {
     const revision = sessionRevision;
@@ -291,6 +363,7 @@
         return;
       }
       openAccountDrawer();
+      if (currentUser) loadUserOrders();
     });
   }
 
@@ -400,7 +473,6 @@
         if (res.ok && data.ok) {
           formRegister.reset();
           renderUserState(data.user, '✓ Cuenta creada');
-          setFeedback(profileFeedback, 'Cuenta creada. Completa tu dirección de envío para tus compras.', 'success');
         } else {
           setFeedback(regFeedback, data.error || 'No se pudo crear la cuenta.');
         }
@@ -430,13 +502,14 @@
         const res = await fetch('/api/user/profile', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ciudad, distrito, direccion, referencia })
+          body: JSON.stringify({ ciudad, distrito, direccion, referencia, nombres: profileName.value.trim() })
         });
         const data = await res.json();
 
         if (res.ok && data.ok) {
           currentUser = data.user;
-          setFeedback(profileFeedback, 'Dirección de entrega actualizada.', 'success');
+          setAccountGreeting(data.user);
+          setFeedback(profileFeedback, 'Datos guardados.', 'success');
         } else {
           setFeedback(profileFeedback, data.error || 'No se pudo guardar la dirección.');
         }

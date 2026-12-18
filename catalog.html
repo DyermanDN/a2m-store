@@ -382,28 +382,21 @@
     <!-- VIEW 2: PERFIL (DATOS DE ENTREGA: CIUDAD, DISTRITO, DIRECCIÓN, REFERENCIA) -->
     <div class="drawer-body account-body" id="profile-view" hidden>
       <div class="account-welcome">
+        <span class="account-welcome-brand">A2M · MI CUENTA</span>
         <h3 id="profile-welcome" tabindex="-1">Tu cuenta</h3>
-        <p>Consulta tus pedidos y guarda tu dirección de entrega.</p>
         <p id="profile-session-message" class="account-session-message" role="status" hidden></p>
       </div>
-      <div class="profile-badge-card">
-        <div class="profile-badge-left">
-          <div class="profile-avatar">
-            <svg class="icon" aria-hidden="true"><use href="#i-user"/></svg>
-          </div>
-          <div class="profile-meta">
-            <span class="profile-label">Documento de identidad</span>
-            <h3 class="profile-dni" id="profile-dni-display">DNI --------</h3>
-          </div>
-        </div>
-        <span class="profile-status-pill">Sesión activa</span>
+      <div class="account-sections" role="group" aria-label="Secciones de mi cuenta">
+        <button type="button" data-account-section="orders" aria-pressed="true" aria-controls="account-orders">Mis pedidos</button>
+        <button type="button" data-account-section="delivery" aria-pressed="false" aria-controls="account-delivery">Mis datos</button>
       </div>
-
-      <div class="profile-section-divider">
-        <span>Dirección de entrega</span>
-      </div>
-
+      <section id="account-delivery" hidden aria-label="Mis datos">
+      <p class="profile-hint" id="profile-dni-display"></p>
       <form class="profile-form" id="form-profile">
+        <div class="form-group">
+          <label for="prof-nombre" class="form-label">Nombre</label>
+          <input type="text" id="prof-nombre" class="form-input" maxlength="100" autocomplete="name" />
+        </div>
         <div class="form-row-2">
           <div class="form-group">
             <label for="prof-ciudad" class="form-label">Ciudad / Dpto.</label>
@@ -433,12 +426,22 @@
         </button>
       </form>
 
-      <div class="profile-section-divider">
-        <span>Historial de compras</span>
+      </section>
+      <section id="account-orders" aria-label="Mis pedidos">
+      <div class="profile-order-filter">
+        <label for="account-order-filter">Mostrar</label>
+        <select id="account-order-filter" class="form-input">
+          <option value="active">Pedidos activos</option>
+          <option value="pending">Pendientes de pago</option>
+          <option value="cancelled">Cancelados</option>
+          <option value="all">Todos</option>
+        </select>
       </div>
+      <p id="account-order-feedback" class="auth-feedback" role="status" hidden></p>
       <div id="profile-orders-list" class="profile-orders-list">
         <p class="profile-hint">Aún no registras compras con tu cuenta.</p>
       </div>
+      </section>
 
       <div class="profile-footer-actions">
         <button type="button" class="btn btn-outline btn-block" id="btn-logout">

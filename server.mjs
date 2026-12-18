@@ -287,6 +287,25 @@ export async function handleApiRequest(req, res) {
       }
 
       // 7. LISTAR MIS PEDIDOS
+      const customerCancellation = pathname.match(/^\/api\/pedidos\/([1-9]\d{0,9})\/cancelar$/);
+      if (customerCancellation && req.method === 'POST') {
+        const user = await getUserByToken(getAuthToken(req));
+        if (!user) return sendJson(res, 401, { ok: false, error: 'Inicia sesión para cancelar tu pedido.' });
+        if (!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type'] || '')) {
+          return sendJson(res, 415, { ok: false, error: 'Formato de solicitud inválido.' });
+        }
+        const id = Number(customerCancellation[1]);
+        if (id > 2147483647) return sendJson(res, 404, { ok: false, error: 'Pedido no encontrado.' });
+        try {
+          await updateOrderStatus(id, 'CANCELADO', user.id);
+          return sendJson(res, 200, { ok: true });
+        } catch (error) {
+          if ([404, 409].includes(error.status)) return sendJson(res, error.status, { ok: false, error: error.message });
+          console.error('Error al cancelar pedido:', error.code || error.name);
+          return sendJson(res, 500, { ok: false, error: 'No se pudo cancelar el pedido.' });
+        }
+      }
+
       if (pathname === '/api/pedidos/mis-pedidos' && req.method === 'GET') {
         const token = getAuthToken(req);
         const currentUser = await getUserByToken(token);
@@ -506,6 +525,9 @@ export async function handleApiRequest(req, res) {
       }
       if (apiErr instanceof SalesError) {
         return sendJson(res, apiErr.status, { ok: false, error: apiErr.message });
+      }
+      if (apiErr.status === 409 && pathname === '/api/pagos/procesar') {
+        return sendJson(res, 409, { ok: false, error: apiErr.message });
       }
       if (pathname.startsWith('/api/admin/ventas') || pathname === '/api/admin/asesores') {
         console.error('Error en el panel de ventas:', apiErr.code || apiErr.name);
