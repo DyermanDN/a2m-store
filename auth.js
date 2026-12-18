@@ -34,9 +34,9 @@
 
   // Profile Inputs
   const profileDniDisplay = document.getElementById('profile-dni-display');
-  const profileWelcome = document.getElementById('profile-welcome');
+  const accountTitle = document.getElementById('account-title');
   const profileName = document.getElementById('prof-nombre');
-  const orderFilter = document.getElementById('account-order-filter');
+  const orderFilters = [...profileView.querySelectorAll('[data-order-filter]')];
   const orderFeedback = document.getElementById('account-order-feedback');
   const accountSections = [...profileView.querySelectorAll('[data-account-section]')];
   const sessionMessage = document.getElementById('profile-session-message');
@@ -57,6 +57,7 @@
   let currentUser = null;
   let sessionRevision = 0;
   let userOrdersCache = [];
+  let orderFilter = 'all';
   let orderListRevision = 0;
   let activeOrderForPayment = null;
   let selectedPayMethod = 'NIUBIZ_TARJETA';
@@ -174,10 +175,12 @@
     button.addEventListener('click', () => showAccountSection(button.dataset.accountSection));
   }
 
-  function setAccountGreeting(user) {
-    const firstName = String(user.nombres || '').trim().split(/\s+/)[0];
-    profileWelcome.textContent = firstName ? `Hola, ${firstName}` : 'Qué bueno tenerte aquí';
-    profileName.value = user.nombres || '';
+  function selectOrderFilter(filter) {
+    orderFilter = filter;
+    for (const button of orderFilters) {
+      button.setAttribute('aria-pressed', String(button.dataset.orderFilter === filter));
+    }
+    renderCustomerOrders();
   }
 
   function renderUserState(user, confirmation = '') {
@@ -191,21 +194,20 @@
     accountLabel.textContent = staff ? 'Panel' : 'Mi cuenta';
     accountLabel.hidden = !user;
     profileView.classList.toggle('is-session-entry', Boolean(confirmation));
-    sessionMessage.hidden = !confirmation;
     sessionMessage.textContent = confirmation;
 
     if (user) {
       if (userActiveDot) userActiveDot.hidden = false;
       if (authView) authView.hidden = true;
       if (profileView) profileView.hidden = false;
-      setAccountGreeting(user);
+      profileName.value = user.nombres || '';
       if (confirmation) {
-        orderFilter.value = 'active';
+        selectOrderFilter('all');
         showAccountSection('orders');
       }
       if (confirmation && accountDrawer.classList.contains('is-open')) {
         profileView.scrollTop = 0;
-        profileWelcome.focus({ preventScroll: true });
+        accountTitle.focus({ preventScroll: true });
       }
 
       if (profileDniDisplay) {
@@ -283,10 +285,9 @@
 
   function renderCustomerOrders() {
     const filtered = userOrdersCache.filter(order => {
-      if (orderFilter.value === 'all') return true;
-      if (orderFilter.value === 'cancelled') return order.estado === 'CANCELADO';
-      if (orderFilter.value === 'pending') return pendingOrder(order);
-      return order.estado !== 'CANCELADO';
+      if (orderFilter === 'cancelled') return order.estado === 'CANCELADO';
+      if (orderFilter === 'pending') return pendingOrder(order);
+      return true;
     });
     customerOrders.innerHTML = filtered.map(order => {
       const date = new Date(order.created_at).toLocaleDateString('es-PE', {
@@ -312,10 +313,15 @@
             </div>` : ''}
           </div>
         </article>`;
-    }).join('') || '<p class="profile-hint">No hay pedidos para mostrar.</p>';
+    }).join('') || '<p class="profile-hint">' + ({
+      pending: 'No tienes pedidos pendientes de pago.',
+      cancelled: 'No tienes pedidos cancelados.'
+    }[orderFilter] || 'Aún no tienes pedidos.') + '</p>';
   }
 
-  orderFilter.addEventListener('change', renderCustomerOrders);
+  for (const button of orderFilters) {
+    button.addEventListener('click', () => selectOrderFilter(button.dataset.orderFilter));
+  }
   customerOrders.addEventListener('click', async event => {
     const button = event.target.closest('[data-pay-order-id], [data-cancel-order-id]');
     if (!button || button.disabled) return;
@@ -521,7 +527,7 @@
 
         if (res.ok && data.ok) {
           currentUser = data.user;
-          setAccountGreeting(data.user);
+          profileName.value = data.user.nombres || '';
           setFeedback(profileFeedback, 'Datos guardados.', 'success');
         } else {
           setFeedback(profileFeedback, data.error || 'No se pudo guardar la dirección.');

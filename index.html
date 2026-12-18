@@ -322,8 +322,7 @@
   <aside class="drawer account-drawer" id="account-drawer" role="dialog" aria-modal="true" aria-labelledby="account-title" hidden>
     <div class="drawer-head">
       <div class="account-head-info">
-        <span class="account-kicker">Perfil y despacho</span>
-        <h2 id="account-title">Mi cuenta</h2>
+        <h2 id="account-title" tabindex="-1">Mi cuenta</h2>
       </div>
       <button class="icon-btn" id="account-close" aria-label="Cerrar mi cuenta"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
     </div>
@@ -381,11 +380,7 @@
 
     <!-- VIEW 2: PERFIL (DATOS DE ENTREGA: CIUDAD, DISTRITO, DIRECCIÓN, REFERENCIA) -->
     <div class="drawer-body account-body" id="profile-view" hidden>
-      <div class="account-welcome">
-        <span class="account-welcome-brand">A2M · MI CUENTA</span>
-        <h3 id="profile-welcome" tabindex="-1">Tu cuenta</h3>
-        <p id="profile-session-message" class="account-session-message" role="status" hidden></p>
-      </div>
+      <p id="profile-session-message" class="account-sr-only" role="status"></p>
       <div class="account-sections" role="group" aria-label="Secciones de mi cuenta">
         <button type="button" data-account-section="orders" aria-pressed="true" aria-controls="account-orders">Mis pedidos</button>
         <button type="button" data-account-section="delivery" aria-pressed="false" aria-controls="account-delivery">Mis datos</button>
@@ -428,23 +423,19 @@
 
       </section>
       <section id="account-orders" aria-label="Mis pedidos">
-      <div class="profile-order-filter">
-        <label for="account-order-filter">Mostrar</label>
-        <select id="account-order-filter" class="form-input">
-          <option value="active">Pedidos activos</option>
-          <option value="pending">Pendientes de pago</option>
-          <option value="cancelled">Cancelados</option>
-          <option value="all">Todos</option>
-        </select>
+      <div class="profile-order-filter" role="group" aria-label="Estado del pedido">
+        <button type="button" data-order-filter="all" aria-pressed="true">Todos</button>
+        <button type="button" data-order-filter="pending" aria-pressed="false">Pendientes</button>
+        <button type="button" data-order-filter="cancelled" aria-pressed="false">Cancelados</button>
       </div>
       <p id="account-order-feedback" class="auth-feedback" role="status" hidden></p>
-      <div id="profile-orders-list" class="profile-orders-list">
+      <div id="profile-orders-list" class="profile-orders-list" aria-live="polite">
         <p class="profile-hint">Aún no registras compras con tu cuenta.</p>
       </div>
       </section>
 
       <div class="profile-footer-actions">
-        <button type="button" class="btn btn-outline btn-block" id="btn-logout">
+        <button type="button" class="text-btn" id="btn-logout">
           Cerrar sesión
         </button>
       </div>
