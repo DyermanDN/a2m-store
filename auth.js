@@ -8,6 +8,7 @@
   // DOM Elements
   const userBtn = document.getElementById('user-btn');
   const userActiveDot = document.getElementById('user-active-dot');
+  const accountLabel = document.getElementById('user-account-label');
   const accountDrawer = document.getElementById('account-drawer');
   const accountCloseBtn = document.getElementById('account-close');
   const scrim = document.getElementById('scrim');
@@ -33,6 +34,8 @@
 
   // Profile Inputs
   const profileDniDisplay = document.getElementById('profile-dni-display');
+  const profileWelcome = document.getElementById('profile-welcome');
+  const sessionMessage = document.getElementById('profile-session-message');
   const inputProfCiudad = document.getElementById('prof-ciudad');
   const inputProfDistrito = document.getElementById('prof-distrito');
   const inputProfDireccion = document.getElementById('prof-direccion');
@@ -48,6 +51,7 @@
 
   // State
   let currentUser = null;
+  let sessionRevision = 0;
   let userOrdersCache = [];
   let activeOrderForPayment = null;
   let selectedPayMethod = 'NIUBIZ_TARJETA';
@@ -153,13 +157,30 @@
     }
   }
 
-  function renderUserState(user) {
+  function renderUserState(user, confirmation = '') {
+    sessionRevision += 1;
     currentUser = user;
+    const staff = ['ADMIN', 'ASESOR'].includes(user?.rol);
+    const label = staff ? 'Administración' : user ? 'Mi cuenta' : 'Iniciar sesión';
+    userBtn.setAttribute('aria-label', label);
+    userBtn.title = label;
+    userBtn.classList.toggle('has-session', Boolean(user));
+    accountLabel.textContent = staff ? 'Panel' : 'Mi cuenta';
+    accountLabel.hidden = !user;
+    profileView.classList.toggle('is-session-entry', Boolean(confirmation));
+    sessionMessage.hidden = !confirmation;
+    sessionMessage.textContent = confirmation;
 
     if (user) {
       if (userActiveDot) userActiveDot.hidden = false;
       if (authView) authView.hidden = true;
       if (profileView) profileView.hidden = false;
+      const firstName = String(user.nombres || '').trim().split(/\s+/)[0];
+      profileWelcome.textContent = firstName ? `Hola, ${firstName}` : 'Tu cuenta A2M';
+      if (confirmation && accountDrawer.classList.contains('is-open')) {
+        profileView.scrollTop = 0;
+        profileWelcome.focus({ preventScroll: true });
+      }
 
       if (profileDniDisplay) {
         profileDniDisplay.textContent = `DNI ${user.dni}`;
@@ -178,7 +199,7 @@
 
       if (formLogin) formLogin.reset();
       if (formRegister) formRegister.reset();
-      switchTab('login');
+      if (accountDrawer.classList.contains('is-open')) switchTab('login');
     }
   }
 
@@ -245,18 +266,19 @@
   }
 
   async function checkSession() {
+    const revision = sessionRevision;
     try {
       const res = await fetch('/api/auth/me');
       if (res.ok) {
         const data = await res.json();
         if (data.ok && data.user) {
-          renderUserState(data.user);
+          if (revision === sessionRevision) renderUserState(data.user);
           return;
         }
       }
-      renderUserState(null);
+      if (revision === sessionRevision) renderUserState(null);
     } catch {
-      renderUserState(null);
+      if (revision === sessionRevision) renderUserState(null);
     }
   }
 
@@ -312,7 +334,11 @@
       }
 
       const submitBtn = document.getElementById('btn-submit-login');
-      if (submitBtn) submitBtn.disabled = true;
+      if (submitBtn.disabled) return;
+      const buttonLabel = submitBtn.textContent;
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Iniciando sesión…';
+      formLogin.setAttribute('aria-busy', 'true');
 
       try {
         const res = await fetch('/api/auth/login', {
@@ -322,19 +348,22 @@
         });
         const data = await res.json();
 
-        if (res.ok && data.ok) {
+        if (res.ok && data.ok && data.user) {
           if (data.user && ['ADMIN', 'ASESOR'].includes(data.user.rol)) {
             window.location.href = 'admin.html';
             return;
           }
-          renderUserState(data.user);
+          formLogin.reset();
+          renderUserState(data.user, '✓ Sesión iniciada correctamente');
         } else {
           setFeedback(loginFeedback, data.error || 'DNI o contraseña incorrectos.');
         }
       } catch {
         setFeedback(loginFeedback, 'No se pudo conectar con el servidor.');
       } finally {
-        if (submitBtn) submitBtn.disabled = false;
+        submitBtn.disabled = false;
+        submitBtn.textContent = buttonLabel;
+        formLogin.removeAttribute('aria-busy');
       }
     });
   }
@@ -369,7 +398,8 @@
         const data = await res.json();
 
         if (res.ok && data.ok) {
-          renderUserState(data.user);
+          formRegister.reset();
+          renderUserState(data.user, '✓ Cuenta creada');
           setFeedback(profileFeedback, 'Cuenta creada. Completa tu dirección de envío para tus compras.', 'success');
         } else {
           setFeedback(regFeedback, data.error || 'No se pudo crear la cuenta.');

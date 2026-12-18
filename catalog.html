@@ -63,9 +63,10 @@
         <svg class="icon" aria-hidden="true"><use href="#i-bag"/></svg>
         <span class="icon-count" id="bag-count" hidden>0</span>
       </button>
-      <button class="icon-btn" id="user-btn" aria-label="Mi Cuenta" title="Mi Cuenta">
+      <button class="icon-btn" id="user-btn" aria-label="Iniciar sesión" title="Iniciar sesión">
         <svg class="icon" aria-hidden="true"><use href="#i-user"/></svg>
         <span class="user-active-dot" id="user-active-dot" hidden></span>
+        <span id="user-account-label" hidden>Mi cuenta</span>
       </button>
     </div>
 
@@ -348,7 +349,7 @@
           <input type="password" id="login-password" class="form-input" placeholder="••••••••" required autocomplete="current-password" />
         </div>
 
-        <div class="auth-feedback" id="login-feedback" hidden></div>
+        <div class="auth-feedback" id="login-feedback" role="status" hidden></div>
 
         <button type="submit" class="btn btn-solid btn-block" id="btn-submit-login">
           <span>Iniciar sesión</span>
@@ -380,6 +381,11 @@
 
     <!-- VIEW 2: PERFIL (DATOS DE ENTREGA: CIUDAD, DISTRITO, DIRECCIÓN, REFERENCIA) -->
     <div class="drawer-body account-body" id="profile-view" hidden>
+      <div class="account-welcome">
+        <h3 id="profile-welcome" tabindex="-1">Tu cuenta</h3>
+        <p>Consulta tus pedidos y guarda tu dirección de entrega.</p>
+        <p id="profile-session-message" class="account-session-message" role="status" hidden></p>
+      </div>
       <div class="profile-badge-card">
         <div class="profile-badge-left">
           <div class="profile-avatar">

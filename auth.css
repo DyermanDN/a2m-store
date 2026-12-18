@@ -19,6 +19,78 @@
   pointer-events: none;
 }
 
+#user-btn.has-session {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #efe8de;
+  color: #282019;
+  border-radius: 999px;
+  width: auto;
+  min-width: 36px;
+  padding-inline: 10px;
+  gap: 5px;
+}
+
+#user-account-label {
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+#user-btn.has-session .user-active-dot {
+  width: 6px;
+  height: 6px;
+  top: 7px;
+  left: 24px;
+  right: auto;
+  background: #287653;
+}
+
+@media (max-width: 480px) {
+  #user-account-label { display: none; }
+}
+
+.account-welcome {
+  margin-bottom: 14px;
+}
+
+.account-welcome h3 {
+  font-family: var(--font-serif, Georgia, serif);
+  font-size: 32px;
+  line-height: 1.1;
+  margin: 0 0 6px;
+}
+
+.account-welcome > p {
+  font-size: 13px;
+  color: var(--muted, #6f6a64);
+}
+
+.account-welcome .account-session-message {
+  display: inline-block;
+  margin-top: 12px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: #e9f3ec;
+  color: #20573e;
+  font-weight: 600;
+}
+
+.account-session-message[hidden] { display: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  #profile-view.is-session-entry .account-welcome,
+  #profile-view.is-session-entry .profile-badge-card {
+    animation: account-enter 260ms ease-out both;
+  }
+}
+
+@keyframes account-enter {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
 /* ==========================================================================
    DRAWER DE CUENTA (UNIFICADO CON BOLSA DE COMPRAS)
    ========================================================================== */
