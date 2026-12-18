@@ -151,6 +151,45 @@
 .profile-order-cancel-btn:hover { text-decoration: underline; }
 .profile-order-cancel-btn:disabled { opacity: .6; cursor: default; }
 
+.account-confirm {
+  position: fixed;
+  inset: 0;
+  width: min(420px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  margin: auto;
+  padding: clamp(20px, 5vw, 28px);
+  border: 1px solid #ded4c8;
+  border-radius: 16px;
+  background: #fffcf8;
+  color: #29231e;
+  box-shadow: 0 18px 60px #21161140;
+}
+
+.account-confirm::backdrop { background: #21161199; }
+.account-confirm h2 {
+  margin: 0 0 8px;
+  font: 600 32px/1.08 var(--font-serif, Georgia, serif);
+}
+.account-confirm p { margin: 0; font-size: 14px; }
+.account-confirm .account-confirm-order {
+  margin-bottom: 12px;
+  color: #6b5545;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.account-confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 20px;
+}
+.account-confirm-actions .btn { flex: 1 1 145px; min-height: 44px; padding-inline: 10px; }
+.account-confirm .account-confirm-danger { background: #822f28; color: #fff; border: 1px solid #822f28; }
+.account-confirm .account-confirm-danger:hover { background: #6d241e; }
+@media (prefers-reduced-motion: no-preference) {
+  .account-confirm[open] { animation: account-enter 180ms ease-out both; }
+}
+
 @keyframes account-enter {
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }

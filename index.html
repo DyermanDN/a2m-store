@@ -451,6 +451,18 @@
     </div>
   </aside>
 
+  <dialog class="account-confirm" id="customer-cancel-dialog" aria-labelledby="customer-cancel-title" aria-describedby="customer-cancel-description">
+    <form method="dialog">
+      <h2 id="customer-cancel-title">¿Cancelar este pedido?</h2>
+      <p class="account-confirm-order" id="customer-cancel-number"></p>
+      <p id="customer-cancel-description">Los perfumes volverán a estar disponibles. Podrás consultar el pedido en Cancelados.</p>
+      <div class="account-confirm-actions">
+        <button type="submit" class="btn btn-outline" value="keep" autofocus>Conservar pedido</button>
+        <button type="submit" class="btn account-confirm-danger" value="cancel-order">Cancelar pedido</button>
+      </div>
+    </form>
+  </dialog>
+
   <!-- MODAL DE CHECKOUT & PASARELA NIUBIZ / YAPE -->
   <aside class="order-modal-scrim" id="order-scrim" hidden>
     <div class="order-modal-card" id="order-modal-card" role="dialog" aria-modal="true" aria-labelledby="order-title">

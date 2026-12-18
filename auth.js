@@ -251,6 +251,19 @@
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const pendingOrder = order => ['PENDIENTE', 'PENDIENTE_PAGO'].includes(order.estado);
   const customerOrders = document.getElementById('profile-orders-list');
+  const customerCancelDialog = document.getElementById('customer-cancel-dialog');
+
+  function confirmOrderCancellation(order) {
+    if (customerCancelDialog.open) return Promise.resolve(false);
+    document.getElementById('customer-cancel-number').textContent = order.numero_pedido;
+    customerCancelDialog.returnValue = '';
+    customerCancelDialog.showModal();
+    return new Promise(resolve => {
+      customerCancelDialog.addEventListener('close', () => {
+        resolve(customerCancelDialog.returnValue === 'cancel-order');
+      }, { once: true });
+    });
+  }
 
   async function loadUserOrders() {
     const revision = ++orderListRevision;
@@ -314,7 +327,7 @@
       openOrderModal(order);
       return;
     }
-    if (!window.confirm(`¿Cancelar el pedido ${order.numero_pedido}? Los perfumes volverán a estar disponibles.`)) return;
+    if (!await confirmOrderCancellation(order)) return;
     button.disabled = true;
     setFeedback(orderFeedback, null);
     try {
@@ -380,7 +393,7 @@
   }
 
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && accountDrawer && accountDrawer.classList.contains('is-open')) {
+    if (e.key === 'Escape' && !customerCancelDialog.open && accountDrawer && accountDrawer.classList.contains('is-open')) {
       closeAccountDrawer();
     }
   });
