@@ -659,7 +659,12 @@ export async function createProduct(prod) {
   }
 
   const imageUrl = prod.imagen_url || 'assets/catalog/khamrah.webp';
-  const sizes = Array.isArray(prod.sizes) && prod.sizes.length ? prod.sizes : [{ ml: prod.tamanio_ml || 100, price: precio }];
+  const sizeMl = Number(prod.tamanio_ml || 100);
+  if (cleanCat === 'decant' && ![3, 5, 10].includes(sizeMl)) {
+    throw Object.assign(new Error('Elige un tamaño de decant de 3, 5 o 10 ml.'), { status: 400 });
+  }
+  const sizes = cleanCat !== 'decant' && Array.isArray(prod.sizes) && prod.sizes.length
+    ? prod.sizes : [{ ml: sizeMl, price: precio }];
   const notas = Array.isArray(prod.notas) ? prod.notas : (prod.notas ? String(prod.notas).split(',').map(s => s.trim()) : []);
 
   const res = await pool.query(`
@@ -680,7 +685,7 @@ export async function createProduct(prod) {
     prod.genero || 'unisex',
     prod.familia || 'gourmand',
     precio,
-    prod.tamanio_ml || 100,
+    sizeMl,
     JSON.stringify(sizes),
     stock,
     isAgotado,
@@ -728,6 +733,7 @@ export async function updateProduct(id, fields) {
         notas = COALESCE($13::jsonb, notas),
         updated_at = NOW()
     WHERE id = $14
+      AND ($3::text IS NULL OR (categoria = 'decant') = ($3 = 'decant'))
     RETURNING *
   `, [
     u.nombre !== undefined ? String(u.nombre).trim() : null,
@@ -748,7 +754,8 @@ export async function updateProduct(id, fields) {
     u.precio_mayor_soles ?? null
   ]);
 
-  if (res.rows.length === 0) throw new Error('Producto no encontrado.');
+  if (res.rows.length === 0) throw Object.assign(
+    new Error('Producto no encontrado o cambio de categoría no válido. Crea una ficha nueva para cada decant.'), { status: 400 });
   return res.rows[0];
 }
 

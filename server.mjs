@@ -520,6 +520,7 @@ export async function handleApiRequest(req, res) {
       return sendJson(res, 404, { ok: false, error: 'Ruta API no encontrada' });
 
     } catch (apiErr) {
+      if (apiErr.status === 400) return sendJson(res, 400, { ok: false, error: apiErr.message });
       if (apiErr.code === '23514' && apiErr.constraint === 'productos_precio_mayor_soles_check') {
         return sendJson(res, 400, { ok: false, error: 'El precio por mayor debe ser positivo y menor que el precio por unidad.' });
       }

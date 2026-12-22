@@ -718,6 +718,7 @@ body.header-hidden .pdp-media { top: 20px; }
 .drawer-body { flex: 1; overflow-y: auto; padding: 0 24px; }
 .ship-hint { padding: 12px 14px; margin-bottom: 8px; background: var(--wash); border-radius: 8px; font-size: 14px; }
 .ship-hint.is-done { color: #2f6b47; }
+.line-price del { color: var(--muted); font-size: .85em; font-weight: 400; }
 .line { display: grid; grid-template-columns: 104px 1fr; gap: 16px; padding: 20px 0; border-bottom: 1px solid var(--line); }
 .line-media { aspect-ratio: 1; background: var(--tile); border-radius: 6px; overflow: hidden; }
 .line-media img { width: 100%; height: 100%; object-fit: cover; }

@@ -71,6 +71,9 @@
           <button type="button" class="nav-tab" data-cat="nicho" aria-pressed="false">
             Nicho <span id="count-nicho">0</span>
           </button>
+          <button type="button" class="nav-tab" data-cat="decant" aria-pressed="false">
+            Decants <span id="count-decant">0</span>
+          </button>
         </div>
 
         <div class="admin-search-box">
@@ -261,7 +264,17 @@
                 <option value="arabe">Árabe</option>
                 <option value="disenador">Diseñador</option>
                 <option value="nicho">Nicho</option>
+                <option value="decant">Decants</option>
               </select>
+            </div>
+            <div class="field-group" id="prod-decant-field" hidden>
+              <label for="prod-decant-size">Tamaño del decant</label>
+              <select id="prod-decant-size" class="field-input">
+                <option value="3">3 ml</option>
+                <option value="5">5 ml</option>
+                <option value="10">10 ml</option>
+              </select>
+              <small>Crea una ficha por tamaño para controlar su precio y stock.</small>
             </div>
 
             <div class="field-group">
@@ -271,7 +284,7 @@
             <div class="field-group">
               <label for="prod-precio-mayor">Precio por mayor (S/)</label>
               <input type="number" id="prod-precio-mayor" class="field-input" step="0.01" min="0.01" placeholder="Opcional" />
-              <small>Desde 3 unidades combinadas. En otros tamaños se aplica el mismo porcentaje de descuento.</small>
+              <small>Desde 3 unidades combinadas. Si lo dejas vacío, se mantiene el precio por unidad.</small>
             </div>
 
             <div class="field-group">

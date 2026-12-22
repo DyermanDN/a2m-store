@@ -6,7 +6,8 @@
 const CATALOG_CATEGORIES = {
   arabe: 'Árabe',
   disenador: 'Diseñador',
-  nicho: 'Nicho'
+  nicho: 'Nicho',
+  decant: 'Decants'
 };
 
 const CATALOG_FAMILIES = {
@@ -51,6 +52,7 @@ const CATALOG_LINES = {
     { id: 'arabe', label: 'Perfumería Árabe' },
     { id: 'disenador', label: 'Diseñador' },
     { id: 'nicho', label: 'Perfumes Nicho' },
+    { id: 'decant', label: 'Decants' },
     { id: 'club-de-nuit', label: 'Club de Nuit' }
   ]
 };

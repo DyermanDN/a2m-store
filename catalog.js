@@ -23,10 +23,9 @@ import { unitPrice, wholesaleMinimum, wholesaleDeliveryNote } from './pricing.js
   const BY_ID = new Map(PRODUCTS.map(p => [p.id, p]));
   const BRANDS = [...new Set(PRODUCTS.map(p => p.brand))].map(label => ({ id: slug(label), label }));
   const PRICE_RANGES = [
-    { id: 'under-60', label: 'Menos de S/ 60', min: 0, max: 59.99 },
-    { id: '60-100', label: 'S/ 60 a S/ 100', min: 60, max: 100 },
-    { id: '100-250', label: 'S/ 100 a S/ 250', min: 100.01, max: 250 },
-    { id: 'over-250', label: 'Más de S/ 250', min: 250.01, max: Infinity }
+    { id: 'under-120', label: 'Menos de S/ 120', min: 0, max: 119.99 },
+    { id: '120-200', label: 'S/ 120 a S/ 200', min: 120, max: 200 },
+    { id: 'over-200', label: 'Más de S/ 200', min: 200.01, max: Infinity }
   ];
   const SORTS = ['featured', 'newest', 'price-desc', 'price-asc'];
   const GENDER_ADJ = { women: "Para mujer", men: "Para hombre", unisex: 'Unisex' };
@@ -47,10 +46,10 @@ import { unitPrice, wholesaleMinimum, wholesaleDeliveryNote } from './pricing.js
   };
 
   let favs = new Set(store.read('pluie-catalog-favs', []).filter(id => BY_ID.has(id)));
-  let bag = store.read('pluie-catalog-bag', []).filter(line => {
-    const p = BY_ID.get(line.id);
-    return p && p.sizes.some(s => s.ml === line.ml) && Number.isInteger(line.qty) && line.qty > 0;
-  });
+  let bag = store.read('pluie-catalog-bag', []).filter(line =>
+    line && typeof line.id === 'string' && Number.isInteger(line.ml) &&
+    Number.isInteger(line.qty) && line.qty > 0);
+  const availableBag = () => bag.filter(line => BY_ID.get(line.id)?.sizes.some(size => size.ml === line.ml));
 
   /* ---------- Estado de la vista (refleja la URL) ---------- */
   const state = { category: [], line: '', gender: [], family: '', price: [], brand: [], sort: 'featured', q: '', fav: false, product: null };
@@ -304,7 +303,7 @@ import { unitPrice, wholesaleMinimum, wholesaleDeliveryNote } from './pricing.js
       let isActive = false;
 
       if (pill.id === 'all') {
-        isActive = !state.line;
+        isActive = !state.line && (isArabe || isDisenador || isNicho || !state.category.length);
         count = PRODUCTS.filter(p => {
           if (isArabe) return p.category === 'arabe';
           if (isDisenador) return p.category === 'disenador';
@@ -320,6 +319,9 @@ import { unitPrice, wholesaleMinimum, wholesaleDeliveryNote } from './pricing.js
       } else if (pill.id === 'nicho' || pill.id === 'cat-nicho') {
         isActive = state.category.includes('nicho') && !state.line;
         count = PRODUCTS.filter(p => p.category === 'nicho').length;
+      } else if (pill.id === 'decant') {
+        isActive = state.category.includes('decant') && !state.line;
+        count = PRODUCTS.filter(p => p.category === 'decant').length;
       } else {
         isActive = state.line === pill.id;
         count = PRODUCTS.filter(p => p.line === pill.id).length;
@@ -328,7 +330,7 @@ import { unitPrice, wholesaleMinimum, wholesaleDeliveryNote } from './pricing.js
       const emojiSpan = pill.emoji ? `<span class="pill-emoji">${pill.emoji}</span>` : '';
       const pillType = pill.id === 'all'
         ? 'all'
-        : (pill.id.startsWith('cat-') || ['arabe', 'disenador', 'nicho'].includes(pill.id) ? 'cat' : 'line');
+        : (pill.id.startsWith('cat-') || Object.hasOwn(CATALOG_CATEGORIES, pill.id) ? 'cat' : 'line');
 
       return `
         <button class="pill-btn${isActive ? ' is-active' : ''}" 
@@ -552,6 +554,9 @@ import { unitPrice, wholesaleMinimum, wholesaleDeliveryNote } from './pricing.js
 
       if (type === 'all') {
         state.line = '';
+        if (!(state.category.length === 1 && ['arabe', 'disenador', 'nicho'].includes(state.category[0]))) {
+          state.category = [];
+        }
       } else if (type === 'cat') {
         const catId = id.replace('cat-', '');
         state.category = [catId];
@@ -739,7 +744,7 @@ import { unitPrice, wholesaleMinimum, wholesaleDeliveryNote } from './pricing.js
 
   function addToBag(id, ml) {
     const p = BY_ID.get(id);
-    if (p && p.outOfStock) return;
+    if (!p || p.outOfStock || !p.sizes.some(size => size.ml === ml)) return;
     const line = bag.find(l => l.id === id && l.ml === ml);
     if (line) line.qty = Math.min(10, line.qty + 1);
     else bag.push({ id, ml, qty: 1 });
@@ -749,7 +754,7 @@ import { unitPrice, wholesaleMinimum, wholesaleDeliveryNote } from './pricing.js
   }
 
   function isWholesaleBag() {
-    return bag.reduce((total, line) => total + line.qty, 0) >= wholesaleMinimum;
+    return availableBag().reduce((total, line) => total + line.qty, 0) >= wholesaleMinimum;
   }
 
   function linePrice(line, wholesale) {
@@ -762,10 +767,11 @@ import { unitPrice, wholesaleMinimum, wholesaleDeliveryNote } from './pricing.js
     const list = $('#bag-list');
     const foot = $('#bag-foot');
     $('#checkout-note').hidden = true;
-    if (!bag.length) {
+    const ready = availableBag();
+    if (!ready.length) {
       list.innerHTML = `
         <div class="bag-empty">
-          <p>Tu bolsa de compras está vacía.</p>
+          <p>${bag.length ? 'Cargando los perfumes de tu bolsa…' : 'Tu bolsa de compras está vacía.'}</p>
           <a class="btn btn-solid" href="catalog.html">Ver catálogo</a>
         </div>`;
       foot.hidden = true;
@@ -773,25 +779,31 @@ import { unitPrice, wholesaleMinimum, wholesaleDeliveryNote } from './pricing.js
     }
     foot.hidden = false;
     const wholesale = isWholesaleBag();
-    const subtotal = bag.reduce((sum, line) => sum + linePrice(line, wholesale), 0) / 100;
+    const subtotal = ready.reduce((sum, line) => sum + linePrice(line, wholesale), 0) / 100;
     $('#bag-wholesale').hidden = !wholesale;
     $('#bag-wholesale-note').textContent = wholesaleDeliveryNote;
 
+    const hasDiscount = ready.some(line => BY_ID.get(line.id).wholesalePrice != null);
     list.innerHTML = (wholesale
-      ? '<p class="ship-hint is-done">Compra por mayor · Desde 3 unidades</p>'
+      ? (hasDiscount ? '<p class="ship-hint is-done">Precios por mayor aplicados a los productos que tienen descuento.</p>'
+        : '<p class="ship-hint">Pedido por mayor. Estos productos aún no tienen un precio mayorista configurado.</p>')
       : '<p class="ship-hint">Envío gratis por unidad · Precio mayorista desde 3 perfumes</p>') +
       bag.map((line, i) => {
         const p = BY_ID.get(line.id);
+        if (!ready.includes(line)) return '';
+        const retail = linePrice(line, false);
+        const applied = linePrice(line, wholesale);
         return `
           <div class="line">
             <a class="line-media${p.cutout ? ' is-cutout' : ''}" href="catalog.html?p=${p.id}" data-initial="${esc(p.name.charAt(0))}"><img src="${p.image}" alt="" width="120" height="120" decoding="sync" /></a>
             <div class="line-info">
               <div class="line-top">
                 <a class="line-name" href="catalog.html?p=${p.id}">${esc(p.name)}</a>
-                <span class="line-price">${money(linePrice(line, wholesale) / 100)}</span>
+                <span class="line-price">${applied < retail ? `<del>${money(retail / 100)}</del> ` : ''}${money(applied / 100)}</span>
               </div>
               <p class="line-sub">${esc(p.brand)}</p>
               <p class="line-sub">${line.ml} ml</p>
+              ${wholesale ? `<p class="line-sub">${applied < retail ? 'Precio por mayor' : 'Precio por unidad'}</p>` : ''}
               <div class="line-actions">
                 <label class="qty">
                   <span>Cant.</span>
@@ -837,7 +849,7 @@ import { unitPrice, wholesaleMinimum, wholesaleDeliveryNote } from './pricing.js
 
   // CHECKOUT: VINCULACIÓN CON POSTGRESQL Y PEDIDOS
   $('#checkout-btn').addEventListener('click', async () => {
-    if (!bag.length) return;
+    if (!bag.length || availableBag().length !== bag.length) return;
 
     const user = window.A2M_AUTH ? window.A2M_AUTH.getUser() : null;
 
@@ -931,7 +943,7 @@ import { unitPrice, wholesaleMinimum, wholesaleDeliveryNote } from './pricing.js
         <p class="added-name">${esc(p.name)}</p>
         <p class="added-sub">${esc(p.brand)}</p>
         <p class="added-sub">${ml} ml</p>
-        <p class="added-price">${money(size.price)}</p>
+        <p class="added-price">${money(unitPrice(size.price, p.sizes[0].price, p.wholesalePrice, isWholesaleBag()))}</p>
       </div>`;
     document.body.classList.remove('header-hidden');
     addedPop.hidden = false;
@@ -1132,7 +1144,7 @@ import { unitPrice, wholesaleMinimum, wholesaleDeliveryNote } from './pricing.js
           }
         });
 
-        const validBag = bag.filter(line => BY_ID.get(line.id)?.sizes.some(size => size.ml === line.ml));
+        const validBag = availableBag();
         if (validBag.length !== bag.length) {
           bag = validBag;
           saveBag();

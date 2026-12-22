@@ -60,7 +60,7 @@ import { unitPrice, wholesaleMinimum } from './pricing.js';
   const cancelStatus = get('sale-cancel-status');
   const channels = { LIVE: 'Live', PRESENCIAL: 'Presencial', OTRO: 'Otro' };
   const categories = [
-    ['all', 'Todos'], ['arabe', 'Árabes'], ['disenador', 'Diseñador'], ['nicho', 'Nicho']
+    ['all', 'Todos'], ['arabe', 'Árabes'], ['disenador', 'Diseñador'], ['nicho', 'Nicho'], ['decant', 'Decants']
   ];
   const money = new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN' });
   const date = new Intl.DateTimeFormat('es-PE', {
@@ -153,7 +153,7 @@ import { unitPrice, wholesaleMinimum } from './pricing.js';
       button.type = 'button';
       button.dataset.pick = product.id;
       const name = document.createElement('strong');
-      name.textContent = product.nombre;
+      name.textContent = product.categoria === 'decant' ? `${product.nombre} · ${product.tamanio_ml} ml` : product.nombre;
       const details = document.createElement('span');
       details.textContent = `${product.marca} · ${available(product)} en stock`;
       button.append(name, details);

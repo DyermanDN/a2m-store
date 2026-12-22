@@ -1,7 +1,7 @@
 import ExcelJS from 'exceljs';
 
 const categoryLabels = new Map([
-  ['arabe', 'Árabes'], ['disenador', 'Diseñador'], ['nicho', 'Nicho']
+  ['arabe', 'Árabes'], ['disenador', 'Diseñador'], ['nicho', 'Nicho'], ['decant', 'Decants']
 ]);
 const lowStock = 3;
 

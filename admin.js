@@ -38,6 +38,7 @@ import './admin-sales.js';
   const countAll = document.getElementById('count-all');
   const countArabe = document.getElementById('count-arabe');
   const countDisenador = document.getElementById('count-disenador');
+  const countDecant = document.getElementById('count-decant');
   const countNicho = document.getElementById('count-nicho');
 
   const viewProds = document.getElementById('view-prods');
@@ -61,6 +62,8 @@ import './admin-sales.js';
   const fNombre = document.getElementById('prod-nombre');
   const fMarca = document.getElementById('prod-marca');
   const fCat = document.getElementById('prod-categoria');
+  const decantField = document.getElementById('prod-decant-field');
+  const decantSize = document.getElementById('prod-decant-size');
   const fPrecio = document.getElementById('prod-precio');
   const fPrecioMayor = document.getElementById('prod-precio-mayor');
   const fStock = document.getElementById('prod-stock');
@@ -73,7 +76,8 @@ import './admin-sales.js';
   const CAT_LABELS = {
     arabe: 'Árabe',
     disenador: 'Diseñador',
-    nicho: 'Nicho'
+    nicho: 'Nicho',
+    decant: 'Decants'
   };
 
   function showToast(msg) {
@@ -194,6 +198,7 @@ import './admin-sales.js';
     if (countAll) countAll.textContent = products.length;
     if (countArabe) countArabe.textContent = products.filter(p => p.categoria === 'arabe').length;
     if (countDisenador) countDisenador.textContent = products.filter(p => p.categoria === 'disenador').length;
+    countDecant.textContent = products.filter(p => p.categoria === 'decant').length;
     if (countNicho) countNicho.textContent = products.filter(p => p.categoria === 'nicho').length;
   }
 
@@ -242,10 +247,10 @@ import './admin-sales.js';
           <div class="card-body">
             <span class="card-brand">${esc(p.marca)}</span>
             <div class="card-title-row">
-              <h3 class="card-title">${esc(p.nombre)}</h3>
+              <h3 class="card-title">${esc(p.nombre)}${p.categoria === 'decant' ? ` · ${esc(p.tamanio_ml)} ml` : ''}</h3>
               <span class="card-price">S/ ${parseFloat(p.precio_soles).toFixed(2)}</span>
             </div>
-            ${p.precio_mayor_soles != null ? `<p class="card-notes">Por mayor: S/ ${Number(p.precio_mayor_soles).toFixed(2)}</p>` : ''}
+            <p class="card-notes">${p.precio_mayor_soles != null ? `Por mayor: S/ ${Number(p.precio_mayor_soles).toFixed(2)}` : 'Precio mayorista sin configurar'}</p>
             ${notes.length ? `<p class="card-notes">${esc(notes.slice(0, 3).join(' · '))}</p>` : ''}
           </div>
 
@@ -369,11 +374,22 @@ import './admin-sales.js';
     reader.readAsDataURL(file);
   });
 
+  function updateDecantField() {
+    decantField.hidden = fCat.value !== 'decant';
+    decantSize.disabled = decantField.hidden || Boolean(fId.value);
+    const editing = products.find(product => product.id === fId.value);
+    fCat.disabled = editing?.categoria === 'decant';
+    fCat.querySelector('option[value="decant"]').disabled = Boolean(editing && editing.categoria !== 'decant');
+  }
+  fCat.addEventListener('change', updateDecantField);
+
   function openCreateModal() {
     modalTitle.textContent = 'Agregar perfume';
     fId.value = '';
     formProd.reset();
+    fCat.querySelector('option[value="decant"]').disabled = false;
     fCat.value = activeCategory !== 'all' ? activeCategory : 'arabe';
+    updateDecantField();
     fImg.value = 'assets/catalog/khamrah.webp';
     prevImg.src = 'assets/catalog/khamrah.webp';
     fStock.value = '15';
@@ -391,6 +407,8 @@ import './admin-sales.js';
     fNombre.value = prod.nombre || '';
     fMarca.value = prod.marca || '';
     fCat.value = prod.categoria || 'arabe';
+    decantSize.value = prod.categoria === 'decant' ? String(prod.tamanio_ml) : '3';
+    updateDecantField();
     fPrecio.value = parseFloat(prod.precio_soles || 0).toFixed(2);
     fPrecioMayor.value = prod.precio_mayor_soles ?? '';
     fStock.value = prod.stock ?? 0;
@@ -468,6 +486,7 @@ import './admin-sales.js';
     };
 
     const url = editId ? `/api/admin/productos/${encodeURIComponent(editId)}` : '/api/admin/productos';
+    if (!editId && fCat.value === 'decant') payload.tamanio_ml = Number(decantSize.value);
     if (editId && payload.stock === originalStock) delete payload.stock;
     const method = editId ? 'PUT' : 'POST';
 
